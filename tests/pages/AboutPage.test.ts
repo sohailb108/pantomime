@@ -63,9 +63,13 @@ describe('AboutPage', () => {
       return openAbout();
     };
 
-    it('hides the update check when there is no service worker', async () => {
+    it('disables the update check when there is no service worker', async () => {
       await open();
-      expect(button(en.update.check)).toBeUndefined();
+      const check = button(en.update.check)!;
+      expect(check.getAttribute('aria-disabled')).toBe('true');
+      check.click();
+      await flushPromises();
+      expect(checkForUpdate).not.toHaveBeenCalled();
     });
 
     it.each([

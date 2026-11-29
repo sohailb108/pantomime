@@ -23,7 +23,7 @@
     <q-card flat class="about-card q-pa-md">
       <div class="about-text q-mt-xs">{{ t('about.updatesBody') }}</div>
       <div class="q-pt-md row" style="gap: 8px">
-        <q-btn v-if="updateSupported" outline rounded no-caps color="primary" icon="system_update" :loading="checking" :label="t('update.check')" @click="checkUpdate" />
+        <q-btn :disable="!updateSupported" outline rounded no-caps color="primary" icon="system_update" :loading="checking" :label="t('update.check')" @click="checkUpdate" />
         <q-btn outline rounded no-caps color="primary" icon="restart_alt" :label="t('update.reset')" @click="resetOpen = true" />
       </div>
     </q-card>
