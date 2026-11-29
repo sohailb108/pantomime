@@ -113,10 +113,10 @@ describe('SetupPage', () => {
     await press(wrapper, en.next);
     setup.categoryIds = setup.categoryIds.slice(0, 3);
     await flushPromises();
-    expect(wrapper.text()).toContain('Board: 8 tiles, 1 easy removed');
+    expect(wrapper.text()).toContain('3 categories, 8 tiles (1 easy tile removed)');
     setup.categoryIds = setup.categoryIds.slice(0, 2);
     await flushPromises();
-    expect(wrapper.text()).toContain('Board: 6 tiles');
+    expect(wrapper.text()).toContain('2 categories, 6 tiles');
     expect(wrapper.text()).not.toContain('removed');
   });
 
