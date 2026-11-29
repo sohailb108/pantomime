@@ -217,6 +217,10 @@ export default {
     board: 'Back to the board',
     home: 'Home',
   },
+  whatsNew: {
+    title: "What's new in {version}",
+    ok: 'Got it',
+  },
   update: {
     reset: 'Reset the app',
     resetTitle: 'Reset everything?',

@@ -215,6 +215,10 @@ export default {
     board: 'بازگشت به صفحه بازی',
     home: 'صفحهٔ اصلی',
   },
+  whatsNew: {
+    title: 'تازه‌های نسخهٔ {version}',
+    ok: 'متوجه شدم',
+  },
   update: {
     reset: 'بازنشانی برنامه',
     resetTitle: 'همه چیز بازنشانی شود؟',
