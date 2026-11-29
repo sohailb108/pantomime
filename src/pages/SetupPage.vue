@@ -5,7 +5,8 @@
       <div class="text-h5 text-weight-bold q-mx-sm">{{ t('setup.title') }}</div>
     </div>
 
-    <q-stepper v-model="step" flat animated alternative-labels class="setup-stepper">
+    <!-- Same names in both directions: postcss-rtlcss mirrors their CSS in RTL, and Quasar's own RTL swap would undo that. -->
+    <q-stepper v-model="step" flat animated alternative-labels transition-prev="slide-right" transition-next="slide-left" class="setup-stepper">
       <q-step name="mode" :title="t('setup.steps.mode')" icon="tune" :done="stepIndex > 0">
         <div class="text-subtitle2 text-grey-7 q-mb-xs">{{ t('setup.teamsTitle') }}</div>
         <div class="team-row">
