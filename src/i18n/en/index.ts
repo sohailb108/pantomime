@@ -71,8 +71,9 @@ export default {
     levelsHint: 'Words from the chosen levels are mixed.',
     goldLearningOff: 'The gold round is not played with learning words.',
     categoriesHint: 'Pick at least {min}. Selected: {n}',
-    tiles: 'Board: {n} tiles',
-    tilesTrimmed: 'Board: {n} tiles, {removed} easy removed',
+    boardSummary: '{categories}, {n} tiles',
+    categoryCount: '{n} category | {n} categories',
+    tilesRemoved: '({n} easy tile removed) | ({n} easy tiles removed)',
     modeMulti: 'Multi-word',
     modeMultiDesc:
       'Act out as many words as you can before time runs out. A player from another team holds the phone as judge.',

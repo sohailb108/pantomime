@@ -256,7 +256,7 @@
           </template>
         </div>
         <div class="q-mb-md">
-          <div class="q-mb-xs" :class="{ 'text-primary text-weight-bold': !enoughCategories }">
+          <div v-if="!enoughCategories" class="text-primary text-weight-bold">
             {{
               t('setup.categoriesHint', {
                 min: fmt(setup.minCategories),
@@ -264,12 +264,16 @@
               })
             }}
           </div>
-          <div v-if="enoughCategories" class="text-grey-7">
+          <div v-else class="text-grey-7">
             {{
-              setup.trimmedCount > 0
-                ? t('setup.tilesTrimmed', { n: fmt(setup.tileCount), removed: fmt(setup.trimmedCount) })
-                : t('setup.tiles', { n: fmt(setup.tileCount) })
+              t('setup.boardSummary', {
+                categories: t('setup.categoryCount', { n: fmt(setup.categoryIds.length) }, setup.categoryIds.length),
+                n: fmt(setup.tileCount),
+              })
             }}
+            <template v-if="setup.trimmedCount > 0">
+              {{ t('setup.tilesRemoved', { n: fmt(setup.trimmedCount) }, setup.trimmedCount) }}
+            </template>
           </div>
         </div>
         <div class="row justify-center q-mb-md">
