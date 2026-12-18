@@ -4,10 +4,12 @@ import { LEVELS } from '@/game/content';
 import type { Level } from '@/game/types';
 import {
   emptyLang,
+  mergeInto,
   salvageLang,
   place,
   placementOf as placementOfWord,
   type CustomLang,
+  type LearningPlacements,
   type Placement,
 } from '@/services/customData';
 import { loadJson, saveJson } from '@/services/storage';
@@ -71,6 +73,23 @@ export const useLearningStore = defineStore('learning', () => {
     }
     return found;
   }
-  return { data, placementOf, placeWord, hiddenOf, hiddenList };
+  /** A language's placements at every level, for the words file. */
+  function placementsOf(lang: string): LearningPlacements {
+    const found: LearningPlacements = {};
+    for (const level of LEVELS) {
+      const overrides = of(lang, level).overrides;
+      if (Object.keys(overrides).length > 0) found[level] = overrides;
+    }
+    return found;
+  }
+  /** Adds placements from a words file. For a word placed on both sides, the file wins. */
+  function mergePlacements(lang: string, placements: LearningPlacements) {
+    for (const level of LEVELS) {
+      const overrides = placements[level];
+      if (!overrides) continue;
+      mergeInto((data.value[keyOf(lang, level)] ??= emptyLang()), { ...emptyLang(), overrides });
+    }
+  }
+  return { data, placementOf, placeWord, hiddenOf, hiddenList, placementsOf, mergePlacements };
 });
 

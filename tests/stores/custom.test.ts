@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 import { useCustomStore } from '@/stores/custom';
+import { useLearningStore } from '@/stores/learning';
 import { GOLD_ID } from '@/services/customData';
 import { loadJson, saveJson } from '@/services/storage';
 import { listCategories } from '@/services/packs';
@@ -79,8 +80,8 @@ describe('custom store', () => {
     const file = a.exportJson('en');
     const b = fresh();
     expect(b.importJson('fa', file)).toEqual({ ok: false, error: 'language' });
-    expect(b.importJson('en', file)).toEqual({ ok: true, added: 1, merged: 0 });
-    expect(b.importJson('en', file)).toEqual({ ok: true, added: 0, merged: 0 });
+    expect(b.importJson('en', file)).toEqual({ ok: true, added: 1, placed: 0, merged: 0 });
+    expect(b.importJson('en', file)).toEqual({ ok: true, added: 0, placed: 0, merged: 0 });
     expect(b.importJson('en', '{}')).toEqual({ ok: false, error: 'invalid' });
   });
 });
@@ -141,6 +142,20 @@ describe('hiding built-in words', () => {
     expect(b.hiddenOf('en', GOLD_ID)).toEqual(['g']);
   });
 
+  it('exports and imports the hidden and moved words of learning packs', () => {
+    fresh();
+    useLearningStore().placeWord('de', 'a1', 'animals', 'Hund', 'hidden');
+    useLearningStore().placeWord('de', 'b1', 'food', 'Brot', 3);
+    useLearningStore().placeWord('en', 'a1', 'animals', 'dog', 'hidden');
+    const text = useCustomStore().exportJson('de');
+    const b = fresh();
+    const learning = useLearningStore();
+    expect(b.importJson('de', text)).toEqual({ ok: true, added: 0, placed: 2, merged: 0 });
+    expect(learning.placementOf('de', 'a1', 'animals', 'Hund')).toBe('hidden');
+    expect(learning.placementOf('de', 'b1', 'food', 'Brot')).toBe(3);
+    expect(learning.placementOf('en', 'a1', 'animals', 'dog')).toBe('native');
+  });
+
   it('does not create a category named like a built-in or existing one', () => {
     const s = fresh();
     expect(s.addCategory('en', 'animals')).toEqual({ id: 'animals', existing: true });
@@ -160,7 +175,7 @@ describe('hiding built-in words', () => {
       lang: 'en',
       categories: [{ id: 'c-abc', name: 'Animals', words: { 1: ['okapi'], 2: [], 3: [] } }],
     });
-    expect(a.importJson('en', file)).toEqual({ ok: true, added: 1, merged: 1 });
+    expect(a.importJson('en', file)).toEqual({ ok: true, added: 1, placed: 0, merged: 1 });
     expect(a.of('en').categories).toEqual([]);
     expect(a.wordsOf('en', 'animals', 1)).toEqual(['okapi']);
   });

@@ -297,6 +297,7 @@ export default {
     import: 'Import',
     exported: 'Saved a file with your words for this language.',
     imported: 'Imported {n} word. | Imported {n} words.',
+    importPlaced: 'Imported {n} hidden or moved word. | Imported {n} hidden or moved words.',
     importMerged:
       '{n} category was merged into a built-in one. | {n} categories were merged into built-in ones.',
     alreadyExists: 'This category already exists. Add your words here.',
@@ -531,7 +532,7 @@ export default {
           },
           {
             t: 'Backup',
-            b: 'Export saves your words for the current language to a file, and Import loads such a file on another device. A file only works for the language it was exported in and for the same version of the app.',
+            b: 'Export saves your words for the current language to a file, with the built-in words you hid or moved, in learning packs too. Import loads such a file on another device. A file only works for the language it was exported in. Files from older versions of the app still work, but not files from newer ones.',
           },
         ],
       },

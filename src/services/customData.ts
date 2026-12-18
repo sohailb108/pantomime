@@ -1,4 +1,5 @@
-import { DIFFICULTIES, type Difficulty } from '@/game/types';
+import { LEVELS } from '@/game/content';
+import { DIFFICULTIES, type Difficulty, type Level } from '@/game/types';
 
 /** Words per difficulty. */
 export type WordsByDifficulty = Record<Difficulty, string[]>;
@@ -40,7 +41,9 @@ export const MAX_WORDS_PER_LIST = 2000;
 export const MAX_NAME_LENGTH = 30;
 /** Keys of `extra` and `overrides`: built-in or custom category ids. Rules out keys like __proto__. */
 const CATEGORY_KEY = /^[a-z0-9][a-z0-9-]{0,40}$/;
-export const EXPORT_SCHEMA = 1;
+/** Schema 2 added the learning placements. Files of schema 1 are still accepted. */
+export const EXPORT_SCHEMA = 2;
+const IMPORT_SCHEMAS: readonly unknown[] = [1, 2];
 /**
  * Largest words file accepted for import. A real export cannot be much bigger than what local
  * storage holds (about 5 MB), so this only stops a wrong file from freezing the page while it is read.
@@ -150,6 +153,11 @@ export function hasWord(list: readonly string[], word: string): boolean {
 
 const LISTS = ['hidden', 1, 2, 3] as const;
 
+/** How many words a set of placements hides or moves. */
+export function countPlaced(overrides: Record<string, Overrides>): number {
+  return Object.values(overrides).reduce((n, o) => n + LISTS.reduce((m, l) => m + o[l].length, 0), 0);
+}
+
 /** Where a built-in word of a category is now. */
 export function placementOf(data: CustomLang, categoryId: string, word: string): Placement {
   if (!Object.hasOwn(data.overrides, categoryId)) return 'native';
@@ -255,16 +263,28 @@ export interface ExportFile {
   extra: Record<string, WordsByDifficulty>;
   extraNames: Record<string, string>;
   overrides: Record<string, Overrides>;
+  /** Built-in words of learning packs that were hidden or moved, by level then category. */
+  learning?: LearningPlacements;
 }
 
-export function buildExport(lang: string, data: CustomLang): ExportFile {
-  return { schema: EXPORT_SCHEMA, custom: true, lang, ...JSON.parse(JSON.stringify(data)) };
+/** Placements of learning pack words, by level then category. Only levels with any are listed. */
+export type LearningPlacements = Partial<Record<Level, Record<string, Overrides>>>;
+
+export function buildExport(
+  lang: string,
+  data: CustomLang,
+  learning: LearningPlacements = {},
+): ExportFile {
+  const file: ExportFile = { schema: EXPORT_SCHEMA, custom: true, lang, ...JSON.parse(JSON.stringify(data)) };
+  if (Object.keys(learning).length > 0) file.learning = JSON.parse(JSON.stringify(learning));
+  return file;
 }
 
 export type ImportError = 'invalid' | 'schema' | 'language' | 'tooLarge';
 
 export type ParsedImport =
-  { ok: true; lang: string; data: CustomLang } | { ok: false; error: ImportError };
+  | { ok: true; lang: string; data: CustomLang; learning: LearningPlacements }
+  | { ok: false; error: ImportError };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -328,9 +348,28 @@ export function parseImport(text: string): ParsedImport {
   if (!isObject(raw) || raw.custom !== true || typeof raw.lang !== 'string') {
     return { ok: false, error: 'invalid' };
   }
-  if (raw.schema !== EXPORT_SCHEMA) return { ok: false, error: 'schema' };
+  if (!IMPORT_SCHEMAS.includes(raw.schema)) return { ok: false, error: 'schema' };
   const cleaned = cleanLang(raw);
-  return cleaned.ok ? { ok: true, lang: raw.lang, data: cleaned.data } : cleaned;
+  if (!cleaned.ok) return cleaned;
+  const learning = cleanLearning(raw.learning);
+  if (!learning.ok) return learning;
+  return { ok: true, lang: raw.lang, data: cleaned.data, learning: learning.data };
+}
+
+/** Checks the learning placements of a file, with the same rules as other placements. */
+function cleanLearning(
+  raw: unknown,
+): { ok: true; data: LearningPlacements } | { ok: false; error: 'invalid' | 'tooLarge' } {
+  const data: LearningPlacements = {};
+  if (raw === undefined) return { ok: true, data };
+  if (!isObject(raw)) return { ok: false, error: 'invalid' };
+  for (const [level, overrides] of Object.entries(raw)) {
+    if (!LEVELS.includes(level as Level)) return { ok: false, error: 'invalid' };
+    const cleaned = cleanLang({ overrides });
+    if (!cleaned.ok) return cleaned;
+    if (Object.keys(cleaned.data.overrides).length > 0) data[level as Level] = cleaned.data.overrides;
+  }
+  return { ok: true, data };
 }
 
 function cleanCategory(c: unknown): CustomCategory | null {

@@ -219,7 +219,14 @@ async function doImport(event: Event) {
   }
   const result = custom.importJson(lang.value, content);
   if (result.ok) {
-    let text = t('packs.imported', { n: fmt(result.added) }, result.added);
+    // Words added and words hidden or moved are counted apart; the added count is shown unless the
+    // file only had placements.
+    const parts: string[] = [];
+    if (result.added > 0 || result.placed === 0) {
+      parts.push(t('packs.imported', { n: fmt(result.added) }, result.added));
+    }
+    if (result.placed > 0) parts.push(t('packs.importPlaced', { n: fmt(result.placed) }, result.placed));
+    let text = parts.join(' ');
     if (result.merged > 0) {
       text += ` ${t('packs.importMerged', { n: fmt(result.merged) }, result.merged)}`;
     }

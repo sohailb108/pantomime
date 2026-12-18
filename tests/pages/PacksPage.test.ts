@@ -147,6 +147,27 @@ describe('PacksPage', () => {
       expect(wrapper.find('.status-banner').text()).toContain('Imported 2 words');
     });
 
+    it('reports hidden or moved words, without "0 words" when the file has only those', async () => {
+      const data = normalizeLang({});
+      data.overrides.animals = { ...emptyWords(), hidden: ['cat'], 3: ['dog'] };
+      const { wrapper } = await openPacks();
+      await chooseFile(JSON.stringify(buildExport('en', data)));
+      const text = wrapper.find('.status-banner').text();
+      expect(text).toContain('Imported 2 hidden or moved words');
+      expect(text).not.toContain('Imported 0 words');
+    });
+
+    it('reports both counts when the file adds words and hides some', async () => {
+      const data = normalizeLang({});
+      data.extra.animals = { ...emptyWords(), 1: ['yak'] };
+      data.overrides.animals = { ...emptyWords(), hidden: ['cat'] };
+      const { wrapper } = await openPacks();
+      await chooseFile(JSON.stringify(buildExport('en', data)));
+      const text = wrapper.find('.status-banner').text();
+      expect(text).toContain('Imported 1 word.');
+      expect(text).toContain('Imported 1 hidden or moved word.');
+    });
+
     it('rejects a broken file and changes nothing', async () => {
       const { wrapper, custom } = await openPacks();
       await chooseFile('not json');

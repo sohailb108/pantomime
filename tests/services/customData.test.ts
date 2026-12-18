@@ -59,13 +59,37 @@ describe('export and import', () => {
 
   it('round-trips', () => {
     const parsed = parseImport(JSON.stringify(buildExport('en', sample())));
-    expect(parsed).toEqual({ ok: true, lang: 'en', data: sample() });
+    expect(parsed).toEqual({ ok: true, lang: 'en', data: sample(), learning: {} });
+  });
+
+  it('round-trips learning placements', () => {
+    const overrides = { ...emptyWords(), hidden: ['Hund'], 3: ['Katze'] };
+    const file = buildExport('de', emptyLang(), { a1: { animals: overrides } });
+    expect(file.schema).toBe(2);
+    const parsed = parseImport(JSON.stringify(file));
+    expect(parsed.ok && parsed.learning).toEqual({ a1: { animals: overrides } });
+  });
+
+  it('leaves learning out of a file that has none', () => {
+    expect(buildExport('en', sample())).not.toHaveProperty('learning');
+  });
+
+  it('still accepts files of schema 1', () => {
+    const file = { ...buildExport('en', sample()), schema: 1 };
+    expect(parseImport(JSON.stringify(file))).toEqual({ ok: true, lang: 'en', data: sample(), learning: {} });
+  });
+
+  it('rejects broken learning placements', () => {
+    const base = buildExport('en', emptyLang());
+    for (const learning of [[], { z9: {} }, { a1: { animals: 'nope' } }, { a1: { 'bad id!': emptyWords() } }]) {
+      expect(parseImport(JSON.stringify({ ...base, learning }))).toEqual({ ok: false, error: 'invalid' });
+    }
   });
 
   it('rejects broken files', () => {
     expect(parseImport('nope')).toEqual({ ok: false, error: 'invalid' });
     expect(parseImport('{"custom":false}')).toEqual({ ok: false, error: 'invalid' });
-    expect(parseImport('{"custom":true,"lang":"en","schema":2}')).toEqual({
+    expect(parseImport('{"custom":true,"lang":"en","schema":3}')).toEqual({
       ok: false,
       error: 'schema',
     });
@@ -252,7 +276,7 @@ describe('placing built-in words', () => {
     place(d, 'animals', 'cat', 'hidden');
     place(d, 'animals', 'dog', 3);
     const parsed = parseImport(JSON.stringify(buildExport('en', d)));
-    expect(parsed).toEqual({ ok: true, lang: 'en', data: d });
+    expect(parsed).toEqual({ ok: true, lang: 'en', data: d, learning: {} });
   });
 
   it('keeps a word listed twice in a file in the first list only', () => {

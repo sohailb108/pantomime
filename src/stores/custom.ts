@@ -6,6 +6,7 @@ import {
   absorbBuiltinDuplicates,
   addToList,
   buildExport,
+  countPlaced,
   emptyLang,
   emptyWords,
   findCategoryByName,
@@ -24,6 +25,7 @@ import {
   type Placement,
   type ImportError,
 } from '@/services/customData';
+import { useLearningStore } from '@/stores/learning';
 import { loadJson, requestPersistentStorage, saveJson } from '@/services/storage';
 
 const KEY = 'pantomime:custom';
@@ -156,21 +158,31 @@ export const useCustomStore = defineStore('custom', () => {
     return of(lang).overrides[categoryId]?.hidden ?? [];
   }
 
+  /** The words file of a language: its custom words and placements, and its learning placements. */
   function exportJson(lang: string): string {
-    return JSON.stringify(buildExport(lang, of(lang)), null, 2);
+    return JSON.stringify(buildExport(lang, of(lang), useLearningStore().placementsOf(lang)), null, 2);
   }
-  /** Merges a file into the language's data. Nothing changes if the file is rejected. */
+  /**
+   * Merges a file into the language's data, learning placements included. Nothing changes if the
+   * file is rejected.
+   */
   function importJson(
     lang: string,
     text: string,
-  ): { ok: true; added: number; merged: number } | { ok: false; error: ImportError } {
+  ): { ok: true; added: number; placed: number; merged: number } | { ok: false; error: ImportError } {
     const parsed = parseImport(text);
     if (!parsed.ok) return parsed;
     if (parsed.lang !== lang) return { ok: false, error: 'language' };
     const target = ensure(lang);
     const added = mergeInto(target, parsed.data);
+    useLearningStore().mergePlacements(lang, parsed.learning);
     requestPersistentStorage();
-    return { ok: true, added, merged: reconcile(target, lang) };
+    // Hidden and moved built-in words, custom and learning packs together.
+    const placed = [parsed.data.overrides, ...Object.values(parsed.learning)].reduce(
+      (n, overrides) => n + countPlaced(overrides),
+      0,
+    );
+    return { ok: true, added, placed, merged: reconcile(target, lang) };
   }
 
   return {
