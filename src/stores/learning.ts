@@ -4,7 +4,7 @@ import { LEVELS } from '@/game/content';
 import type { Level } from '@/game/types';
 import {
   emptyLang,
-  cleanLang,
+  salvageLang,
   place,
   placementOf as placementOfWord,
   type CustomLang,
@@ -16,14 +16,14 @@ const KEY = 'pantomime:learning';
 
 const keyOf = (lang: string, level: Level) => `${lang}/${level}`;
 
-/** The saved placements, checked like an imported file. Broken entries are left out. */
+/** The saved placements. Broken entries are left out, the rest is kept. */
 function loadSaved(): Record<string, CustomLang> {
   const saved = loadJson<unknown>(KEY);
   if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return {};
   const data: Record<string, CustomLang> = {};
   for (const [key, d] of Object.entries(saved)) {
-    const cleaned = cleanLang(d);
-    if (cleaned.ok) data[key] = cleaned.data;
+    const cleaned = salvageLang(d);
+    if (cleaned !== null) data[key] = cleaned;
   }
   return data;
 }

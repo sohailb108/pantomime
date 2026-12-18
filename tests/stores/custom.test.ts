@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 import { useCustomStore } from '@/stores/custom';
 import { GOLD_ID } from '@/services/customData';
-import { saveJson } from '@/services/storage';
+import { loadJson, saveJson } from '@/services/storage';
 import { listCategories } from '@/services/packs';
 import {
   builtinWords,
@@ -180,14 +180,46 @@ describe('broken saves', () => {
     vi.stubGlobal('localStorage', memoryStorage());
   });
 
-  it('leaves out a language whose data is broken and keeps the others', () => {
+  it('leaves out a language whose data is not an object and keeps the others', () => {
     saveJson('pantomime:custom', {
       en: { categories: [{ id: 'c-abc', name: 'Cars', words: { 1: ['car'], 2: [], 3: [] } }] },
-      fa: { categories: [null] },
+      fa: 'nope',
     });
     const store = fresh();
     expect(store.of('en').categories.map((c) => c.name)).toEqual(['Cars']);
-    expect(store.of('fa').categories).toEqual([]);
+    expect(store.data.fa).toBeUndefined();
+  });
+
+  it('leaves out only the broken entries of a language and keeps the rest', () => {
+    const words = { 1: ['car'], 2: [], 3: [] };
+    saveJson('pantomime:custom', {
+      en: {
+        categories: [
+          null,
+          { id: 'c-abc', name: 'Cars', words },
+          { id: 'c-long', name: 'x'.repeat(31), words },
+          { id: 'c-full', name: 'Full', words: { 1: Array.from({ length: 2001 }, (_, i) => `w${i}`) } },
+          { id: 'c-def', name: 'Boats', words: { 1: ['boat'], 2: [], 3: [] } },
+        ],
+        extra: { 'bad id!': words, animals: { 1: ['yak'], 2: [], 3: [] } },
+        overrides: { animals: 'nope' },
+      },
+    });
+    const en = fresh().of('en');
+    expect(en.categories.map((c) => c.name)).toEqual(['Cars', 'Boats']);
+    expect(Object.keys(en.extra)).toEqual(['animals']);
+    expect(en.overrides).toEqual({});
+  });
+
+  it('keeps the kept entries when the store saves again', async () => {
+    saveJson('pantomime:custom', {
+      en: { categories: [null, { id: 'c-abc', name: 'Cars', words: { 1: ['car'], 2: [], 3: [] } }] },
+    });
+    const store = fresh();
+    store.addCategory('fa', 'Fruit');
+    await nextTick();
+    const saved = loadJson<Record<string, { categories: { name: string }[] }>>('pantomime:custom');
+    expect(saved?.en?.categories.map((c) => c.name)).toEqual(['Cars']);
   });
 
   it('ignores saved data that is not an object', () => {

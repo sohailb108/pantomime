@@ -11,7 +11,7 @@ import {
   findCategoryByName,
   mergeInto,
   MAX_CATEGORIES,
-  cleanLang,
+  salvageLang,
   normalizeName,
   place,
   placementOf as placementOfWord,
@@ -46,22 +46,23 @@ function reconcile(data: CustomLang, lang: string): number {
 }
 
 /**
- * The saved custom content, checked like an imported file. A language whose data is broken is left
- * out, so it cannot break the app; the others load as usual.
+ * The saved custom content, cleaned so broken data cannot break the app. A broken part of a
+ * language (a category, a word list, a placement) is left out and the rest is kept; a language
+ * that is not an object at all is left out.
  */
 function loadSaved(): CustomData {
   const saved = loadJson<unknown>(KEY);
   if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return {};
   const data: CustomData = {};
   for (const [lang, d] of Object.entries(saved)) {
-    const cleaned = cleanLang(d);
-    if (!cleaned.ok) continue;
+    const cleaned = salvageLang(d);
+    if (cleaned === null) continue;
     try {
-      reconcile(cleaned.data, lang);
+      reconcile(cleaned, lang);
     } catch {
       continue;
     }
-    data[lang] = cleaned.data;
+    data[lang] = cleaned;
   }
   return data;
 }

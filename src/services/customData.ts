@@ -333,61 +333,110 @@ export function parseImport(text: string): ParsedImport {
   return cleaned.ok ? { ok: true, lang: raw.lang, data: cleaned.data } : cleaned;
 }
 
+function cleanCategory(c: unknown): CustomCategory | null {
+  if (!isObject(c) || typeof c.id !== 'string' || !/^c-[a-z0-9]{1,20}$/.test(c.id)) return null;
+  const name = typeof c.name === 'string' ? normalizeName(c.name) : null;
+  const words = cleanWords(c.words);
+  return name === null || words === null ? null : { id: c.id, name, words };
+}
+
+function cleanExtra(id: string, value: unknown): WordsByDifficulty | null {
+  if (!CATEGORY_KEY.test(id)) return null;
+  const words = cleanWords(value);
+  if (words !== null && id === GOLD_ID) keepGoldLevel(words);
+  return words;
+}
+
+function cleanExtraName(id: string, value: unknown): string | null {
+  if (!CATEGORY_KEY.test(id) || typeof value !== 'string') return null;
+  return normalizeName(value);
+}
+
+function cleanOverride(id: string, value: unknown): Overrides | null {
+  if (!CATEGORY_KEY.test(id)) return null;
+  const cleaned = cleanOverrides(value);
+  if (cleaned !== null && id === GOLD_ID) keepGoldLevel(cleaned);
+  return cleaned;
+}
+
+class Rejected extends Error {
+  constructor(readonly reason: 'invalid' | 'tooLarge') {
+    super(reason);
+  }
+}
+
 /**
- * Checks and cleans the custom content of one language, from an imported file or from storage.
+ * Cleans the custom content of one language. When `strict`, the first broken or oversized part
+ * throws `Rejected`. Otherwise broken parts are left out and the rest is kept.
+ */
+function cleanParts(raw: Record<string, unknown>, strict: boolean): CustomLang {
+  const reject = (reason: Rejected['reason']) => {
+    if (strict) throw new Rejected(reason);
+  };
+  const asArray = (v: unknown): unknown[] => {
+    if (v === undefined || v === null) return [];
+    if (Array.isArray(v)) return v;
+    reject('invalid');
+    return [];
+  };
+  const asEntries = (v: unknown): [string, unknown][] => {
+    if (v === undefined || v === null) return [];
+    if (isObject(v)) return Object.entries(v);
+    reject('invalid');
+    return [];
+  };
+  const capped = <T>(items: T[]): T[] => {
+    if (items.length > MAX_CATEGORIES) reject('tooLarge');
+    return items.slice(0, MAX_CATEGORIES);
+  };
+
+  const data = emptyLang();
+  for (const c of capped(asArray(raw.categories))) {
+    const category = cleanCategory(c);
+    if (category === null) reject('invalid');
+    else data.categories.push(category);
+  }
+  for (const [id, value] of capped(asEntries(raw.extra))) {
+    const words = cleanExtra(id, value);
+    if (words === null) reject('invalid');
+    else data.extra[id] = words;
+  }
+  for (const [id, value] of capped(asEntries(raw.extraNames))) {
+    const name = cleanExtraName(id, value);
+    if (name === null) reject('invalid');
+    else data.extraNames[id] = name;
+  }
+  for (const [id, value] of capped(asEntries(raw.overrides))) {
+    const cleaned = cleanOverride(id, value);
+    if (cleaned === null) reject('invalid');
+    else if (LISTS.some((l) => cleaned[l].length > 0)) data.overrides[id] = cleaned;
+  }
+  return data;
+}
+
+/**
+ * Checks and cleans the custom content of one language from an imported file.
  * Anything unexpected rejects all of it, so broken data never reaches the app.
  */
 export function cleanLang(
   raw: unknown,
 ): { ok: true; data: CustomLang } | { ok: false; error: 'invalid' | 'tooLarge' } {
   if (!isObject(raw)) return { ok: false, error: 'invalid' };
-  const data = emptyLang();
-
-  const cats = raw.categories ?? [];
-  if (!Array.isArray(cats)) return { ok: false, error: 'invalid' };
-  if (cats.length > MAX_CATEGORIES) return { ok: false, error: 'tooLarge' };
-  for (const c of cats) {
-    if (!isObject(c) || typeof c.id !== 'string' || !/^c-[a-z0-9]{1,20}$/.test(c.id)) {
-      return { ok: false, error: 'invalid' };
-    }
-    const name = typeof c.name === 'string' ? normalizeName(c.name) : null;
-    const words = cleanWords(c.words);
-    if (name === null || words === null) return { ok: false, error: 'invalid' };
-    data.categories.push({ id: c.id, name, words });
+  try {
+    return { ok: true, data: cleanParts(raw, true) };
+  } catch (e) {
+    if (e instanceof Rejected) return { ok: false, error: e.reason };
+    throw e;
   }
+}
 
-  const extra = raw.extra ?? {};
-  if (!isObject(extra)) return { ok: false, error: 'invalid' };
-  if (Object.keys(extra).length > MAX_CATEGORIES) return { ok: false, error: 'tooLarge' };
-  for (const [id, value] of Object.entries(extra)) {
-    if (!CATEGORY_KEY.test(id)) return { ok: false, error: 'invalid' };
-    const words = cleanWords(value);
-    if (words === null) return { ok: false, error: 'invalid' };
-    if (id === GOLD_ID) keepGoldLevel(words);
-    data.extra[id] = words;
-  }
-
-  const names = raw.extraNames ?? {};
-  if (!isObject(names)) return { ok: false, error: 'invalid' };
-  if (Object.keys(names).length > MAX_CATEGORIES) return { ok: false, error: 'tooLarge' };
-  for (const [id, value] of Object.entries(names)) {
-    const name = typeof value === 'string' ? normalizeName(value) : null;
-    if (!CATEGORY_KEY.test(id) || name === null) return { ok: false, error: 'invalid' };
-    data.extraNames[id] = name;
-  }
-
-  const overrides = raw.overrides ?? {};
-  if (!isObject(overrides)) return { ok: false, error: 'invalid' };
-  if (Object.keys(overrides).length > MAX_CATEGORIES) return { ok: false, error: 'tooLarge' };
-  for (const [id, value] of Object.entries(overrides)) {
-    if (!CATEGORY_KEY.test(id)) return { ok: false, error: 'invalid' };
-    const cleaned = cleanOverrides(value);
-    if (cleaned === null) return { ok: false, error: 'invalid' };
-    if (id === GOLD_ID) keepGoldLevel(cleaned);
-    if (LISTS.some((l) => cleaned[l].length > 0)) data.overrides[id] = cleaned;
-  }
-
-  return { ok: true, data };
+/**
+ * Cleans the saved custom content of one language. Broken parts (a category, a word list, a
+ * placement) are left out and the rest is kept, so one bad entry does not lose the user's other
+ * words. Null when it is not an object at all.
+ */
+export function salvageLang(raw: unknown): CustomLang | null {
+  return isObject(raw) ? cleanParts(raw, false) : null;
 }
 
 /**
