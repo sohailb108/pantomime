@@ -171,6 +171,54 @@ describe('GoldPage', () => {
     expect(router.currentRoute.value.path).toBe('/gold');
   });
 
+  /** Clicks a button of the leave dialog, which is rendered outside the page. */
+  async function pressInDialog(text: string) {
+    const button = [...document.body.querySelectorAll<HTMLElement>('.q-dialog button')].find(
+      (b) => b.textContent?.trim() === text,
+    );
+    if (!button) throw new Error(`No dialog button "${text}". Shows: ${document.body.textContent}`);
+    button.click();
+    await flushPromises();
+  }
+
+  it('counts the attempt as failed when it is left after the word was shown', async () => {
+    const { wrapper, game, router } = await openGold();
+    const team = game.state!.goldQueue[0]!;
+    const before = game.state!.teams[team]!.score;
+    await press(wrapper, en.turn.showWord);
+    expect(game.pending).toEqual({ kind: 'gold' });
+    await wrapper.find(`[aria-label="${en.leave.button}"]`).trigger('click');
+    await flushPromises();
+    await pressInDialog(en.leave.fail);
+    expect(game.state!.teams[team]!.score).toBe(before - game.state!.settings.gold.penalty);
+    expect(game.pending).toBeNull();
+    expect(router.currentRoute.value.path).not.toBe('/gold');
+  });
+
+  it('lets the team try again later without counting the attempt', async () => {
+    const { wrapper, game, router } = await openGold();
+    const queue = [...game.state!.goldQueue];
+    await press(wrapper, en.turn.showWord);
+    await wrapper.find(`[aria-label="${en.leave.button}"]`).trigger('click');
+    await flushPromises();
+    await pressInDialog(en.leave.goldLater);
+    expect(game.state!.goldQueue).toEqual(queue);
+    expect(game.pending).toBeNull();
+    expect(router.currentRoute.value.path).toBe('/board');
+  });
+
+  it('sends an attempt interrupted by a reload to the board to be decided', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useSettingsStore().language = 'en';
+    const game = startGame();
+    playAllTiles(game);
+    game.beginGold();
+    const { router } = await mountPage('/gold', GoldPage, pinia);
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/board');
+  });
+
   it('goes back to the board without a gold word to show', async () => {
     const { router } = await openGold({ deck: [] });
     await flushPromises();

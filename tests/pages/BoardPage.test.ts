@@ -144,4 +144,51 @@ describe('BoardPage', () => {
       expect(hasButton(wrapper, en.gold.decline)).toBe(false);
     });
   });
+
+  describe('an interrupted turn', () => {
+    /** Clicks a button of the dialog, which is rendered outside the page. */
+    async function pressInDialog(text: string) {
+      const button = [...document.body.querySelectorAll<HTMLElement>('.q-dialog button')].find(
+        (b) => b.textContent?.trim() === text,
+      );
+      if (!button) throw new Error(`No dialog button "${text}". Shows: ${document.body.textContent}`);
+      button.click();
+      await flushPromises();
+    }
+    const interruptFirstTile = (g: ReturnType<typeof startGame>) => {
+      g.pick(0);
+      g.beginTurn();
+      g.setTurnCosts([{ teamId: g.state!.currentTeam, points: -1 }]);
+      // A reload forgets the picked tile; the pending turn is what is left.
+      g.pickedTile = null;
+    };
+
+    it('asks what to do and does not let a tile be picked meanwhile', async () => {
+      const { wrapper, game, router } = await openBoard(interruptFirstTile);
+      await flushPromises();
+      expect(document.body.textContent).toContain(en.interrupted.turnTitle);
+      await wrapper.findAll('.tile')[1]!.trigger('click');
+      await flushPromises();
+      expect(game.pickedTile).toBeNull();
+      expect(router.currentRoute.value.path).toBe('/board');
+    });
+
+    it('plays the tile with only its costs when counted as a fail', async () => {
+      const { game } = await openBoard(interruptFirstTile);
+      const team = game.state!.currentTeam;
+      await pressInDialog(en.leave.fail);
+      expect(game.pending).toBeNull();
+      expect(game.state!.tiles[0]!.playedBy).toBe(team);
+      expect(game.state!.teams[team]!.score).toBe(-1);
+    });
+
+    it('lets the same team play again', async () => {
+      const { game } = await openBoard(interruptFirstTile);
+      const team = game.state!.currentTeam;
+      await pressInDialog(en.interrupted.replay);
+      expect(game.pending).toBeNull();
+      expect(game.state!.tiles[0]!.playedBy).toBeUndefined();
+      expect(game.state!.currentTeam).toBe(team);
+    });
+  });
 });

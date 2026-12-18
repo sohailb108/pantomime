@@ -213,9 +213,21 @@ export default {
     turnBody: 'The turn will not be scored. The tile stays available.',
     goldTitle: 'Leave the gold round?',
     goldBody: 'This attempt will not count. Your game is saved.',
+    turnStartedBody: 'The word was already shown. Count the turn as a fail, or let the team play again?',
+    goldStartedBody: 'The word was already shown. Count the attempt as a fail, or try again later?',
+    fail: 'Count it as a fail',
+    later: 'Play again later',
+    goldLater: 'Try again later',
     resume: 'Keep playing',
     board: 'Back to the board',
     home: 'Home',
+  },
+  interrupted: {
+    turnTitle: 'The last turn was interrupted',
+    goldTitle: 'The gold attempt was interrupted',
+    turnBody: "{team}'s word was shown, but the turn ended before it was decided.",
+    goldBody: "{team}'s gold word was shown, but the attempt ended before it was decided.",
+    replay: 'Play it again',
   },
   whatsNew: {
     title: "What's new in {version}",
@@ -390,7 +402,7 @@ export default {
           },
           {
             t: 'Pause and leaving a turn',
-            b: 'During a turn, the pause button stops the clock and hides the word, for example if someone interrupts. The close button leaves the turn: it is not scored and the tile stays available. In the gold round the attempt does not count. Your game is saved either way.',
+            b: 'During a turn, the pause button stops the clock and hides the word, for example if someone interrupts. The close button leaves the turn. Before the word is shown this costs nothing. Once it was shown, the group chooses: count it as a fail (no points, but a swap or hint already taken is still charged; in the gold round the penalty applies) or play again. If the app is closed or reloaded during a turn, the board asks the same question. Your game is saved either way.',
           },
           {
             t: 'Changing the word',

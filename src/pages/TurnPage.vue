@@ -202,7 +202,7 @@
       </div>
     </div>
     <PauseOverlay v-model="pauser.paused.value" @resume="pauser.resume()" @leave="leave.open.value = true" />
-    <LeaveDialog v-model="leave.open.value" kind="turn" @board="exit('/board')" @home="exit('/')" />
+    <LeaveDialog v-model="leave.open.value" kind="turn" :started="game.pending !== null" @board="exit('/board')" @home="exit('/')" @fail="finish" @later="exit('/board')" />
   </q-page>
 </template>
 
@@ -328,6 +328,21 @@ watch(leave.open, (open) => {
     getReady.resume();
   }
 });
+// What the turn cost so far (swap, hint) is kept with the saved game, so a fail after a reload
+// still charges it. On the result screen the whole result is kept instead: a reload there scores
+// the turn as shown, as leaving that screen any other way does.
+watch(
+  () => (phase.value === 'result' ? null : deltas.value),
+  (d) => {
+    if (d) game.setTurnCosts(d);
+  },
+  { deep: true },
+);
+watch(
+  () => (phase.value === 'result' ? { deltas: deltas.value, words: turnWords() } : null),
+  (result) => game.setTurnResult(result),
+  { deep: true },
+);
 watch(getReady.secondsLeft, (n) => {
   if (phase.value === 'getready' && getReady.running.value && n > 0) cue('tick');
 });
@@ -353,17 +368,20 @@ function back() {
   void router.replace('/board');
 }
 
-/** Leaves a started turn: nothing is scored and the tile stays unplayed. */
+/** Leaves the turn without scoring it: the tile stays unplayed and the team plays again. */
 function exit(to: string) {
   leave.allow();
-  game.pick(null);
+  game.replayPending();
   void router.replace(to);
 }
 
 /** Takes the next word of the deck and records it as used. */
 function draw(): string | null {
   const next = deck.value.shift() ?? null;
-  if (next && tile.value) game.markTileSeen(tile.value.categoryId, tile.value.difficulty, next);
+  if (next && tile.value) {
+    game.markTileSeen(tile.value.categoryId, tile.value.difficulty, next);
+    game.beginTurn();
+  }
   word.value = next;
   if (next) shown.value.push(next);
   return next;
@@ -682,6 +700,7 @@ function turnWords(): TurnWord[] {
   }));
 }
 
+/** Scores the turn and goes on. From the leave dialog this is the fail: only costs so far count. */
 function finish() {
   leave.allow();
   game.finish(deltas.value, turnWords());

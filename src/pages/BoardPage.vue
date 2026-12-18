@@ -113,6 +113,19 @@
         </div>
       </div>
     </q-dialog>
+
+    <q-dialog :model-value="interrupted !== null" persistent>
+      <q-card v-if="interrupted" class="interrupted-card q-pa-md">
+        <div class="text-h6 text-weight-bold q-mb-sm">{{ t(`interrupted.${interrupted.kind}Title`) }}</div>
+        <div class="text-grey-8 q-mb-md">
+          {{ t(`interrupted.${interrupted.kind}Body`, { team: teamName(interrupted.color) }) }}
+        </div>
+        <div class="column q-gutter-y-sm">
+          <q-btn color="primary" rounded no-caps :label="t('interrupted.replay')" @click="game.replayPending()" />
+          <q-btn outline color="primary" rounded no-caps :label="t('leave.fail')" @click="failInterrupted" />
+        </div>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -236,8 +249,21 @@ function decline() {
   if (state.value?.status !== 'gold') void router.replace('/results');
 }
 
+/** A turn or gold attempt left undecided by a reload: the group decides before play goes on. */
+const interrupted = computed(() => {
+  const p = game.pending;
+  if (!p || !state.value?.startRevealed) return null;
+  const id = p.kind === 'gold' ? goldTeamId.value : state.value.currentTeam;
+  const color = id === undefined ? undefined : state.value.teams[id]?.color;
+  return { kind: p.kind === 'gold' ? 'gold' : 'turn', color };
+});
+function failInterrupted() {
+  game.failPending();
+  if (state.value?.status === 'finished') void router.replace('/results');
+}
+
 function pickTile(index: number) {
-  if (goldTeamId.value !== undefined || finished.value || isPlayed(index)) return;
+  if (game.pending || goldTeamId.value !== undefined || finished.value || isPlayed(index)) return;
   game.pick(index);
   void router.push('/turn');
 }
@@ -252,6 +278,12 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+.interrupted-card {
+  width: 100%;
+  max-width: 360px;
+  border-radius: 16px;
+}
+
 .board-col {
   max-width: 560px;
   margin: 0 auto;

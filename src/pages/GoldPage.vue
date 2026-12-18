@@ -70,7 +70,7 @@
       </div>
     </div>
     <PauseOverlay v-model="pauser.paused.value" @resume="pauser.resume()" @leave="leave.open.value = true" />
-    <LeaveDialog v-model="leave.open.value" kind="gold" @home="exit" />
+    <LeaveDialog v-model="leave.open.value" kind="gold" :started="game.pending !== null" @home="exit" @fail="failAttempt" @later="tryLater" />
   </q-page>
 </template>
 
@@ -153,6 +153,11 @@ onMounted(() => {
     void router.replace(state.value?.status === 'finished' ? '/results' : '/');
     return;
   }
+  // An attempt interrupted by a reload is decided on the board first.
+  if (game.pending) {
+    void router.replace('/board');
+    return;
+  }
   deck.value = game.goldDeck();
   // The board offers the attempt first; with no gold words left it only offers to keep the points.
   if (deck.value.length === 0) void router.replace('/board');
@@ -166,6 +171,7 @@ function showWord() {
   if (next === undefined) return;
   word.value = next;
   game.markGoldSeen(next);
+  game.beginGold();
   wordHidden.value = false;
   hideChange = null;
   phase.value = 'prep';
@@ -174,6 +180,20 @@ function showWord() {
 function exit() {
   leave.allow();
   void router.replace('/');
+}
+/** From the leave dialog: the attempt counts as failed, without the result screen. */
+function failAttempt() {
+  leave.allow();
+  countdown.stop();
+  game.finishGold(false);
+  next();
+}
+/** From the leave dialog: the attempt does not count and the team can try again from the board. */
+function tryLater() {
+  leave.allow();
+  countdown.stop();
+  game.replayPending();
+  void router.replace('/board');
 }
 function startPlay() {
   phase.value = 'play';

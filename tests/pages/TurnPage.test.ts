@@ -612,4 +612,80 @@ describe('TurnPage', () => {
       expect(wrapper.text()).not.toContain(messages.en.packs.emptiedHint);
     });
   });
+
+  describe('leaving the turn', () => {
+    const leave = messages.en.leave;
+    async function openLeave(wrapper: VueWrapper) {
+      await wrapper.find(`[aria-label="${leave.button}"]`).trigger('click');
+      await flushPromises();
+    }
+    /** Clicks a button of the leave dialog, which is rendered outside the page. */
+    async function pressInDialog(text: string) {
+      const button = [...document.body.querySelectorAll<HTMLElement>('.q-dialog button')].find(
+        (b) => b.textContent?.trim() === text,
+      );
+      if (!button) throw new Error(`No dialog button "${text}". Shows: ${document.body.textContent}`);
+      button.click();
+      await flushPromises();
+    }
+
+    it('is free before the word is shown', async () => {
+      const { wrapper, game, router } = await openTurn('multi', ['alpha']);
+      await press(wrapper, en.startTurn);
+      await openLeave(wrapper);
+      expect(document.body.textContent).toContain(leave.turnBody);
+      await pressInDialog(leave.board);
+      expect(router.currentRoute.value.path).toBe('/board');
+      expect(game.pending).toBeNull();
+      expect(game.state!.tiles[0]!.playedBy).toBeUndefined();
+    });
+
+    it('counts the turn as a fail once the word was shown, charging a swap', async () => {
+      const { wrapper, game, router } = await openTurn('single', ['alpha', 'beta']);
+      const team = game.state!.currentTeam;
+      await press(wrapper, en.showWord);
+      const reroll = wrapper.findAll('button').find((b) => b.text().includes('Change word'));
+      await reroll!.trigger('click');
+      expect(game.pending).toMatchObject({ kind: 'tile', tile: 0, deltas: [{ teamId: team, points: -1 }] });
+      await openLeave(wrapper);
+      expect(document.body.textContent).toContain(leave.turnStartedBody);
+      await pressInDialog(leave.fail);
+      expect(router.currentRoute.value.path).toBe('/board');
+      expect(game.state!.tiles[0]!.playedBy).toBe(team);
+      expect(scoreOf(game, team)).toBe(-1);
+      expect(game.pending).toBeNull();
+    });
+
+    it('lets the team play again later without scoring the tile', async () => {
+      const { wrapper, game, router } = await openTurn('single', ['alpha']);
+      const team = game.state!.currentTeam;
+      await press(wrapper, en.showWord);
+      await press(wrapper, en.start);
+      await openLeave(wrapper);
+      await pressInDialog(leave.later);
+      expect(router.currentRoute.value.path).toBe('/board');
+      expect(game.state!.tiles[0]!.playedBy).toBeUndefined();
+      expect(game.state!.currentTeam).toBe(team);
+      expect(game.pending).toBeNull();
+    });
+
+    it('keeps the result screen\'s outcome as the result, not as costs, until Undo', async () => {
+      const { wrapper, game } = await openTurn('single', ['alpha']);
+      const team = game.state!.currentTeam;
+      await press(wrapper, en.showWord);
+      await press(wrapper, en.start);
+      await press(wrapper, en.guessed);
+      await flushPromises();
+      expect(game.pending).toMatchObject({
+        deltas: [],
+        result: {
+          deltas: [{ teamId: team }],
+          words: [{ word: 'alpha', outcome: 'guessed', hinted: false }],
+        },
+      });
+      await press(wrapper, en.undo);
+      await flushPromises();
+      expect(game.pending).not.toHaveProperty('result');
+    });
+  });
 });

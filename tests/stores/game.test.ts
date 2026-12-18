@@ -229,3 +229,131 @@ describe('broken saves', () => {
     });
   });
 });
+
+describe('interrupted turns', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', memoryStorage());
+  });
+
+  /** A game whose first tile's word was shown, with a swap penalty, then reloaded. */
+  async function interrupted() {
+    const a = freshStore();
+    a.start(options);
+    a.revealStart();
+    a.pick(0);
+    a.beginTurn();
+    const team = a.state!.currentTeam;
+    a.setTurnCosts([{ teamId: team, points: -1 }]);
+    await nextTick();
+    return { store: freshStore(), team };
+  }
+
+  it('keeps a started turn and what it cost across a reload', async () => {
+    const { store, team } = await interrupted();
+    expect(store.pending).toEqual({ kind: 'tile', tile: 0, deltas: [{ teamId: team, points: -1 }] });
+    expect(store.pickedTile).toBeNull();
+  });
+
+  it('counts the turn as a fail: the tile is played with only its costs, and the next team plays', async () => {
+    const { store, team } = await interrupted();
+    store.failPending();
+    expect(store.pending).toBeNull();
+    expect(store.state!.tiles[0]!.playedBy).toBe(team);
+    expect(store.state!.teams[team]!.score).toBe(-1);
+    expect(store.state!.currentTeam).not.toBe(team);
+  });
+
+  it('lets the team play again: nothing is scored and the tile stays unplayed', async () => {
+    const { store, team } = await interrupted();
+    store.replayPending();
+    expect(store.pending).toBeNull();
+    expect(store.state!.tiles[0]!.playedBy).toBeUndefined();
+    expect(store.state!.teams[team]!.score).toBe(0);
+    expect(store.state!.currentTeam).toBe(team);
+  });
+
+  it('scores a turn reloaded on its result screen as it was shown', async () => {
+    const a = freshStore();
+    a.start(options);
+    a.pick(0);
+    a.beginTurn();
+    const team = a.state!.currentTeam;
+    a.setTurnResult({ deltas: [{ teamId: team, points: 3 }], words: [{ word: 'cat', outcome: 'guessed', hinted: false }] });
+    await nextTick();
+    const store = freshStore();
+    expect(store.pending).toBeNull();
+    expect(store.state!.tiles[0]!.playedBy).toBe(team);
+    expect(store.state!.teams[team]!.score).toBe(3);
+    await nextTick();
+    expect(loadJson<{ pending?: unknown }>('pantomime:game')).not.toHaveProperty('pending');
+  });
+
+  it('asks as for any interrupted turn when the saved result is broken', async () => {
+    const a = freshStore();
+    a.start(options);
+    a.pick(0);
+    a.beginTurn();
+    await nextTick();
+    const saved = loadJson<{ pending: Record<string, unknown> }>('pantomime:game')!;
+    saveJson('pantomime:game', { ...saved, pending: { ...saved.pending, result: { deltas: 'x', words: [] } } });
+    const store = freshStore();
+    expect(store.pending).toEqual({ kind: 'tile', tile: 0, deltas: [] });
+    expect(store.state!.tiles[0]!.playedBy).toBeUndefined();
+  });
+
+  it('clears the pending turn when it finishes normally', () => {
+    const store = freshStore();
+    store.start(options);
+    store.pick(0);
+    store.beginTurn();
+    store.finish([]);
+    expect(store.pending).toBeNull();
+  });
+
+  it('does not reset the costs when the turn begins again', () => {
+    const store = freshStore();
+    store.start(options);
+    store.pick(0);
+    store.beginTurn();
+    store.setTurnCosts([{ teamId: store.state!.currentTeam, points: -2 }]);
+    store.beginTurn();
+    expect(store.pending).toMatchObject({ deltas: [{ points: -2 }] });
+  });
+
+  it.each([
+    ['a tile that was already played', { kind: 'tile', tile: 0, deltas: [] }, true],
+    ['a tile that does not exist', { kind: 'tile', tile: 99, deltas: [] }, false],
+    ['costs that are not numbers', { kind: 'tile', tile: 0, deltas: [{ teamId: 0, points: 'x' }] }, false],
+    ['a gold attempt outside the gold round', { kind: 'gold' }, false],
+  ])('drops a saved pending turn for %s', async (_name, pending, playFirst) => {
+    const a = freshStore();
+    a.start(options);
+    if (playFirst) {
+      a.pick(0);
+      a.finish([]);
+    }
+    await nextTick();
+    const saved = loadJson<Record<string, unknown>>('pantomime:game')!;
+    saveJson('pantomime:game', { ...saved, pending });
+    expect(freshStore().pending).toBeNull();
+  });
+
+  it('counts an interrupted gold attempt as failed', async () => {
+    const a = freshStore();
+    a.start(options);
+    for (let i = 0; i < a.state!.tiles.length; i++) {
+      a.pick(i);
+      a.finish([{ teamId: a.state!.currentTeam, points: i % 2 }]);
+    }
+    expect(a.state!.status).toBe('gold');
+    const team = a.state!.goldQueue[0]!;
+    const before = a.state!.teams[team]!.score;
+    a.beginGold();
+    await nextTick();
+    const store = freshStore();
+    expect(store.pending).toEqual({ kind: 'gold' });
+    store.failPending();
+    expect(store.pending).toBeNull();
+    expect(store.state!.teams[team]!.score).toBe(before - store.state!.settings.gold.penalty);
+  });
+});

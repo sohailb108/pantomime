@@ -4,7 +4,16 @@ import { DEFAULT_GAME_SETTINGS } from '@/config/defaults';
 import { TEAM_COLORS } from '@/config/teamColors';
 import { createGame, declineGoldAttempt, finishTurn, resolveGoldAttempt } from '@/game/game';
 import { historyNamespace, readContent } from '@/game/content';
-import type { Content, Difficulty, GameState, Mode, ScoreDelta, Settings, TurnWord } from '@/game/types';
+import type {
+  Content,
+  Difficulty,
+  GameState,
+  Mode,
+  ScoreDelta,
+  Settings,
+  TurnWord,
+  WordOutcome,
+} from '@/game/types';
 import { MIN_TEAMS } from '@/game/board';
 import { buildDeck, isPoolExhausted } from '@/game/words';
 import { loadJson, removeKey, saveJson } from '@/services/storage';
@@ -14,11 +23,30 @@ const GOLD_KEY = 'gold';
 const GAME_STORAGE_KEY = 'pantomime:game';
 const HISTORY_STORAGE_KEY = 'pantomime:history';
 
+/** How a turn ended, as its result screen shows it: the points and the words. */
+export interface TurnResult {
+  deltas: ScoreDelta[];
+  words: TurnWord[];
+}
+
+/**
+ * A turn or gold attempt whose word was shown but that was not continued from yet. Saved, so a
+ * reload does not lose it. Without `result`, the group chooses whether it counts as a fail or is
+ * played again; `deltas` holds what the turn already cost (reroll and hint penalties), which a
+ * fail still charges. With `result`, the turn reached its result screen and is scored as it was.
+ */
+export type PendingTurn =
+  | { kind: 'tile'; tile: number; deltas: ScoreDelta[]; result?: TurnResult }
+  | { kind: 'gold' };
+
+const OUTCOMES: readonly WordOutcome[] = ['guessed', 'skipped', 'failed', 'stolen', 'unanswered', 'rerolled'];
+
 interface SavedGame {
   state: GameState;
   /** Games saved before learning packs have only `lang`. */
   lang?: string;
   content?: Content;
+  pending?: PendingTurn;
 }
 
 /** Words shown so far: language, then pool id, then words. Kept across games. */
@@ -87,6 +115,63 @@ function loadSavedGame(): SavedGame | null {
   }
 }
 
+/** Saved score changes, or null when any of them does not fit the game. */
+function cleanDeltas(raw: unknown, state: GameState): ScoreDelta[] | null {
+  if (!Array.isArray(raw)) return null;
+  const valid = raw.every(
+    (d) =>
+      isObject(d) &&
+      typeof d.teamId === 'number' &&
+      state.teams.some((team) => team.id === d.teamId) &&
+      typeof d.points === 'number' &&
+      Number.isFinite(d.points),
+  );
+  return valid ? raw.map((d: ScoreDelta) => ({ teamId: d.teamId, points: d.points })) : null;
+}
+
+/** A saved turn result, or null when it is broken. Words that are not valid are left out. */
+function cleanResult(raw: unknown, state: GameState): TurnResult | null {
+  if (!isObject(raw) || !Array.isArray(raw.words)) return null;
+  const deltas = cleanDeltas(raw.deltas, state);
+  if (deltas === null) return null;
+  const words = raw.words
+    .filter(
+      (w): w is TurnWord =>
+        isObject(w) &&
+        typeof w.word === 'string' &&
+        OUTCOMES.includes(w.outcome as WordOutcome) &&
+        typeof w.hinted === 'boolean',
+    )
+    .map((w) => ({ word: w.word, outcome: w.outcome, hinted: w.hinted }));
+  return { deltas, words };
+}
+
+/** The saved pending turn, if it still fits the game; anything else is dropped. */
+function cleanPending(raw: unknown, state: GameState): PendingTurn | null {
+  if (!isObject(raw)) return null;
+  if (raw.kind === 'gold') return state.status === 'gold' ? { kind: 'gold' } : null;
+  const { tile } = raw;
+  if (
+    raw.kind !== 'tile' ||
+    state.status !== 'playing' ||
+    typeof tile !== 'number' ||
+    !Number.isInteger(tile) ||
+    state.tiles[tile] === undefined ||
+    state.tiles[tile].playedBy !== undefined
+  ) {
+    return null;
+  }
+  const deltas = cleanDeltas(raw.deltas, state);
+  if (deltas === null) return null;
+  const pending: PendingTurn = { kind: 'tile', tile, deltas };
+  if (raw.result !== undefined) {
+    const result = cleanResult(raw.result, state);
+    // A broken result is not guessed at: the group decides as for any interrupted turn.
+    if (result) pending.result = result;
+  }
+  return pending;
+}
+
 /** The saved word history without anything that is not a list of words. */
 function cleanHistory(saved: unknown): History {
   const history: History = {};
@@ -110,19 +195,35 @@ export const useGameStore = defineStore('game', () => {
   const content = ref<Content>(readContent(saved?.content, saved?.lang ?? 'fa'));
   /** Language the game's words come from. */
   const lang = computed(() => content.value.lang);
-  /** Tile the current team picked on the board. Not saved: an interrupted turn restarts. */
+  /** Tile the current team picked on the board. Not saved: see `pending` for a started turn. */
   const pickedTile = ref<number | null>(null);
+  /** A turn or gold attempt whose word was shown and that was not decided yet. */
+  const pending = ref<PendingTurn | null>(
+    saved ? cleanPending(saved.pending, saved.state) : null,
+  );
   const history = ref<History>(cleanHistory(loadJson<unknown>(HISTORY_STORAGE_KEY)));
 
   watch(
-    [state, content],
+    [state, content, pending],
     () => {
-      if (state.value) saveJson(GAME_STORAGE_KEY, { state: state.value, content: content.value });
-      else removeKey(GAME_STORAGE_KEY);
+      if (!state.value) removeKey(GAME_STORAGE_KEY);
+      else {
+        const game: SavedGame = { state: state.value, content: content.value };
+        if (pending.value) game.pending = pending.value;
+        saveJson(GAME_STORAGE_KEY, game);
+      }
     },
     { deep: true },
   );
   watch(history, () => saveJson(HISTORY_STORAGE_KEY, history.value), { deep: true });
+
+  // A turn reloaded on its result screen was decided: it is scored as it was, as when the result
+  // screen is left any other way.
+  if (pending.value?.kind === 'tile' && pending.value.result) {
+    const { tile, result } = pending.value;
+    pending.value = null;
+    scoreTile(tile, result.deltas, result.words);
+  }
 
   function start(options: {
     teamColors: string[];
@@ -135,6 +236,7 @@ export const useGameStore = defineStore('game', () => {
     state.value = createGame({ ...rest, rng: Math.random });
     content.value = chosen;
     pickedTile.value = null;
+    pending.value = null;
   }
 
   function pick(index: number | null) {
@@ -182,11 +284,57 @@ export const useGameStore = defineStore('game', () => {
     markSeen(GOLD_KEY, word);
   }
 
-  function finish(deltas: ScoreDelta[], words: readonly TurnWord[] = []) {
-    if (!state.value || pickedTile.value === null) return;
+  function scoreTile(tile: number, deltas: readonly ScoreDelta[], words: readonly TurnWord[]) {
+    if (!state.value) return;
     // Only Learning games review their words.
     const kept = content.value.kind === 'learning' ? words : [];
-    state.value = finishTurn(state.value, pickedTile.value, deltas, Math.random, kept);
+    state.value = finishTurn(state.value, tile, deltas, Math.random, kept);
+    pickedTile.value = null;
+    pending.value = null;
+  }
+
+  function finish(deltas: ScoreDelta[], words: readonly TurnWord[] = []) {
+    if (pickedTile.value !== null) scoreTile(pickedTile.value, deltas, words);
+  }
+
+  /** The picked tile's word was shown: from now on, leaving the turn needs a decision. */
+  function beginTurn() {
+    if (pickedTile.value === null || pending.value?.kind === 'tile') return;
+    pending.value = { kind: 'tile', tile: pickedTile.value, deltas: [] };
+  }
+  /** Keeps what the running turn cost so far, charged if it ends as a fail. */
+  function setTurnCosts(deltas: readonly ScoreDelta[]) {
+    if (pending.value?.kind === 'tile') pending.value.deltas = deltas.map((d) => ({ ...d }));
+  }
+  /** Keeps the result screen's outcome, scored after a reload; null when Undo left that screen. */
+  function setTurnResult(result: TurnResult | null) {
+    if (pending.value?.kind !== 'tile') return;
+    if (result) {
+      pending.value.result = {
+        deltas: result.deltas.map((d) => ({ ...d })),
+        words: result.words.map((w) => ({ ...w })),
+      };
+    } else {
+      delete pending.value.result;
+    }
+  }
+  /** The gold word was shown: from now on, leaving the attempt needs a decision. */
+  function beginGold() {
+    pending.value = { kind: 'gold' };
+  }
+  /** Ends the pending turn as a fail: no points, only what it already cost; a gold attempt fails. */
+  function failPending() {
+    const p = pending.value;
+    if (!p || !state.value) return;
+    if (p.kind === 'gold') {
+      finishGold(false);
+    } else {
+      scoreTile(p.tile, p.deltas, []);
+    }
+  }
+  /** Drops the pending turn without scoring it, so the team plays again. */
+  function replayPending() {
+    pending.value = null;
     pickedTile.value = null;
   }
 
@@ -197,12 +345,14 @@ export const useGameStore = defineStore('game', () => {
 
   function finishGold(success: boolean) {
     if (state.value) state.value = resolveGoldAttempt(state.value, success);
+    pending.value = null;
   }
 
   /** Discards the running game (and its saved copy). */
   function abort() {
     state.value = null;
     pickedTile.value = null;
+    pending.value = null;
   }
 
   function declineGold() {
@@ -214,6 +364,7 @@ export const useGameStore = defineStore('game', () => {
     content,
     lang,
     pickedTile,
+    pending,
     start,
     pick,
     tileDeck,
@@ -221,6 +372,12 @@ export const useGameStore = defineStore('game', () => {
     markTileSeen,
     markGoldSeen,
     finish,
+    beginTurn,
+    setTurnCosts,
+    setTurnResult,
+    beginGold,
+    failPending,
+    replayPending,
     revealStart,
     finishGold,
     declineGold,
