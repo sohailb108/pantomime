@@ -24,7 +24,7 @@ import {
   type Placement,
   type ImportError,
 } from '@/services/customData';
-import { loadJson, saveJson } from '@/services/storage';
+import { loadJson, requestPersistentStorage, saveJson } from '@/services/storage';
 
 const KEY = 'pantomime:custom';
 
@@ -92,6 +92,7 @@ export const useCustomStore = defineStore('custom', () => {
     if (target.categories.length >= MAX_CATEGORIES) return null;
     const id = newId();
     target.categories.push({ id, name, words: emptyWords() });
+    requestPersistentStorage();
     return { id, existing: false };
   }
   function findCategory(lang: string, id: string): CustomCategory | undefined {
@@ -133,7 +134,9 @@ export const useCustomStore = defineStore('custom', () => {
     difficulty: Difficulty,
     word: string,
   ): AddResult {
-    return addToList(listFor(lang, categoryId, difficulty), word);
+    const result = addToList(listFor(lang, categoryId, difficulty), word);
+    if (result === 'ok') requestPersistentStorage();
+    return result;
   }
   function removeWord(lang: string, categoryId: string, difficulty: Difficulty, word: string) {
     removeFromList(listFor(lang, categoryId, difficulty), word);
@@ -165,6 +168,7 @@ export const useCustomStore = defineStore('custom', () => {
     if (parsed.lang !== lang) return { ok: false, error: 'language' };
     const target = ensure(lang);
     const added = mergeInto(target, parsed.data);
+    requestPersistentStorage();
     return { ok: true, added, merged: reconcile(target, lang) };
   }
 

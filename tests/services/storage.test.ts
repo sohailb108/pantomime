@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadJson, saveFailed, saveJson } from '@/services/storage';
+import {
+  loadJson,
+  requestPersistentStorage,
+  resetPersistRequest,
+  saveFailed,
+  saveJson,
+} from '@/services/storage';
 import { stubLocalStorage } from '../helpers/storage';
 
 describe('storage', () => {
@@ -25,5 +31,37 @@ describe('storage', () => {
     });
     expect(saveJson('k', { a: 1 })).toBe(false);
     expect(saveFailed.value).toBe(true);
+  });
+
+  describe('persistent storage', () => {
+    beforeEach(() => {
+      resetPersistRequest();
+    });
+
+    function stubStorageManager(persisted: boolean) {
+      const persist = vi.fn(() => Promise.resolve(true));
+      vi.stubGlobal('navigator', { storage: { persisted: () => Promise.resolve(persisted), persist } });
+      return persist;
+    }
+
+    it('asks once per session', async () => {
+      const persist = stubStorageManager(false);
+      requestPersistentStorage();
+      requestPersistentStorage();
+      await vi.waitFor(() => expect(persist).toHaveBeenCalledOnce());
+    });
+
+    it('does not ask again when storage is already persistent', async () => {
+      const persist = stubStorageManager(true);
+      requestPersistentStorage();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(persist).not.toHaveBeenCalled();
+    });
+
+    it('does nothing where the browser cannot persist', () => {
+      vi.stubGlobal('navigator', {});
+      expect(() => requestPersistentStorage()).not.toThrow();
+    });
   });
 });

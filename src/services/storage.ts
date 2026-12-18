@@ -35,3 +35,29 @@ export function removeKey(key: string): void {
     // Ignore, see saveJson.
   }
 }
+
+let persistRequested = false;
+
+/**
+ * Asks the browser to keep the app's storage instead of clearing it when space runs low or the site
+ * has not been visited for a while (Safari clears it after 7 days). Called once the user has words of
+ * their own, so only data worth keeping triggers it: Firefox asks the user. At most once per session.
+ */
+export function requestPersistentStorage(): void {
+  if (persistRequested) return;
+  persistRequested = true;
+  const storage = typeof navigator === 'undefined' ? undefined : navigator.storage;
+  if (typeof storage?.persist !== 'function') return;
+  void (async () => {
+    try {
+      if (!(await storage.persisted())) await storage.persist();
+    } catch {
+      // Not granted or not supported: the data stays as safe as it was.
+    }
+  })();
+}
+
+/** Lets tests request again. */
+export function resetPersistRequest(): void {
+  persistRequested = false;
+}
