@@ -50,12 +50,12 @@ Items 1, 6, 7, 8 and 9: they can lose user data or break the app.
 
 ## Missing
 
-- [ ] **12. Learning edits and settings cannot be backed up.** Export and import cover custom data only.
+- [x] **12. Learning edits and settings cannot be backed up.** Export and import cover custom data only.
   Hidden or moved learning words (`pantomime:learning`) and settings are not included, and there is no
   single "export everything" across languages.
-- [ ] **13. No link preview tags.** `index.html` has no Open Graph or Twitter meta tags, so the link from
+- [x] **13. No link preview tags.** `index.html` has no Open Graph or Twitter meta tags, so the link from
   the Share button shows no preview.
-- [ ] **14. No initial `lang`/`dir` on `<html>` and no `<noscript>`.** The direction is only set once
+- [x] **14. No initial `lang`/`dir` on `<html>` and no `<noscript>`.** The direction is only set once
   the JavaScript runs.
 - [x] **15. Manifest is minimal.** No `id` and no `screenshots`, which Chrome on Android uses for the
   richer install dialog.
@@ -117,9 +117,9 @@ Effort: XS is a few lines, S is under an hour, M is a few hours, L is a larger c
 | 9 | Yes | Confirmed: the result-screen `onBeforeRouteLeave` calls `game.finish(deltas.value)` without `turnWords()`. When `finish()` runs, the guard fires again but does nothing, because the tile is already cleared. | Pass `turnWords()` in the guard and add a test. | XS | Medium |
 | 10 | Yes, by design | Fixing it means saving the running turn (phase, word, deadline, deltas) and restoring it after a reload. In a party game everyone sees a reload happen. | Done another way: the Leave button was the same free escape, so after the word is shown both Leave and a reload ask the group to count a fail or play again. A reload on the result screen scores the turn as shown. | L | Low |
 | 11 | Yes | Safari's 7-day storage limit applies to sites used in a browser tab, not to Home Screen apps. Chrome can also evict storage that isn't marked persistent when the device runs low on space. | Call `navigator.storage?.persist?.()` when the user first adds custom words. Firefox desktop shows a permission prompt for it, so don't call it on every start. | XS | Low |
-| 12 | Yes | The export file holds only one language's custom data. Hidden or moved learning words and the settings aren't included. Losing them costs little. | Later: add the learning placements to the export file (schema 2, still accepting schema 1). Settings aren't worth it. | M | Low |
-| 13 | Partly | `index.html` already has `<title>` and `<meta name="description">`, which most chat apps use for the preview. Only an image is missing, and `og:image` needs an absolute URL, which clashes with the relative-path build meant to work under any folder. | Later: add `og:title`, `og:description` and `og:type`. Add `og:image` only with a site URL passed in at build time from CI. | S | Low |
-| 14 | Mostly no | The body is empty until the JavaScript runs, so there's no visible flash. A fixed `lang`/`dir` would also be wrong for users who picked English, and the game can't run without JavaScript anyway. | Drop, or at most add a one-line `<noscript>`. | XS | Very low |
+| 12 | Yes | The export file holds only one language's custom data. Hidden or moved learning words and the settings aren't included. Losing them costs little. | Done: the words file (schema 2) now holds the learning placements of its language; schema 1 files still import. Settings and an all-languages export were left out. | M | Low |
+| 13 | Partly | `index.html` already has `<title>` and `<meta name="description">`, which most chat apps use for the preview. Only an image is missing, and `og:image` needs an absolute URL, which clashes with the relative-path build meant to work under any folder. | Done: `og:type`, `og:title`, `og:description` and `twitter:card` always; `og:url` and `og:image` (the 512 px icon) only when `SITE_URL` is set, which the deploy workflow does. | S | Low |
+| 14 | Mostly no | The body is empty until the JavaScript runs, so there's no visible flash. A fixed `lang`/`dir` would also be wrong for users who picked English, and the game can't run without JavaScript anyway. | Done: a two-language `<noscript>` message. `lang`/`dir` stay as they are, set by the app at startup. | XS | Very low |
 | 15 | Partly | Without `id`, Chrome uses `start_url` as the app's identity, which is fine as long as `start_url` stays the same. Screenshots only make Chrome's install dialog richer, and they'd need images for each language. | Leave `id` out: a relative `id` resolves against the origin, so `'./'` would make the whole `github.io` site the app's identity. Screenshots are optional. | XS | Low |
 | 17 | Yes | An `npm audit` step would block deploys over advisories in dev-only tools, so it doesn't belong in the deploy workflow. | Turn on Dependabot alerts and security updates in the repo settings (no file needed). A monthly `dependabot.yml` is optional. | XS | Low |
 | 18 | Yes | This is content work, not code. | Keep as a note: the lists need a native German speaker. | - | - |
