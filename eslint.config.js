@@ -70,13 +70,4 @@ export default defineConfigWithVueTs(
       'no-debugger': process.env.NODE_ENV === 'production' ? 'error' : 'off',
     },
   },
-
-  {
-    files: ['src-pwa/sw/**/*.ts'],
-    languageOptions: {
-      globals: {
-        ...globals.serviceworker,
-      },
-    },
-  },
 );
