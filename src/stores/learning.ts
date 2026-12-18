@@ -4,7 +4,7 @@ import { LEVELS } from '@/game/content';
 import type { Level } from '@/game/types';
 import {
   emptyLang,
-  normalizeLang,
+  cleanLang,
   place,
   placementOf as placementOfWord,
   type CustomLang,
@@ -16,6 +16,18 @@ const KEY = 'pantomime:learning';
 
 const keyOf = (lang: string, level: Level) => `${lang}/${level}`;
 
+/** The saved placements, checked like an imported file. Broken entries are left out. */
+function loadSaved(): Record<string, CustomLang> {
+  const saved = loadJson<unknown>(KEY);
+  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return {};
+  const data: Record<string, CustomLang> = {};
+  for (const [key, d] of Object.entries(saved)) {
+    const cleaned = cleanLang(d);
+    if (cleaned.ok) data[key] = cleaned.data;
+  }
+  return data;
+}
+
 /**
  * Where the user put the built-in words of learning packs (hidden, or moved to another difficulty),
  * per language and level. A word hidden at A1 stays hidden whenever A1 is part of the levels played.
@@ -23,10 +35,7 @@ const keyOf = (lang: string, level: Level) => `${lang}/${level}`;
  * Auto-saved.
  */
 export const useLearningStore = defineStore('learning', () => {
-  const saved = loadJson<Record<string, Partial<CustomLang>>>(KEY) ?? {};
-  const data = ref<Record<string, CustomLang>>(
-    Object.fromEntries(Object.entries(saved).map(([key, d]) => [key, normalizeLang(d)])),
-  );
+  const data = ref<Record<string, CustomLang>>(loadSaved());
   watch(data, () => saveJson(KEY, data.value), { deep: true });
 
   /** Reading does not create anything, so it is safe in computeds. */

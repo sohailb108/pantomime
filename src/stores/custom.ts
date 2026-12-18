@@ -11,7 +11,7 @@ import {
   findCategoryByName,
   mergeInto,
   MAX_CATEGORIES,
-  normalizeLang,
+  cleanLang,
   normalizeName,
   place,
   placementOf as placementOfWord,
@@ -45,18 +45,30 @@ function reconcile(data: CustomLang, lang: string): number {
   return absorbBuiltinDuplicates(data, builtins);
 }
 
+/**
+ * The saved custom content, checked like an imported file. A language whose data is broken is left
+ * out, so it cannot break the app; the others load as usual.
+ */
+function loadSaved(): CustomData {
+  const saved = loadJson<unknown>(KEY);
+  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return {};
+  const data: CustomData = {};
+  for (const [lang, d] of Object.entries(saved)) {
+    const cleaned = cleanLang(d);
+    if (!cleaned.ok) continue;
+    try {
+      reconcile(cleaned.data, lang);
+    } catch {
+      continue;
+    }
+    data[lang] = cleaned.data;
+  }
+  return data;
+}
+
 /** Custom categories and words, per language. Auto-saved. */
 export const useCustomStore = defineStore('custom', () => {
-  const saved = loadJson<Record<string, Partial<CustomLang>>>(KEY) ?? {};
-  const data = ref<CustomData>(
-    Object.fromEntries(
-      Object.entries(saved).map(([lang, d]) => {
-        const normalized = normalizeLang(d);
-        reconcile(normalized, lang);
-        return [lang, normalized];
-      }),
-    ),
-  );
+  const data = ref<CustomData>(loadSaved());
   watch(data, () => saveJson(KEY, data.value), { deep: true });
 
   /** Custom content of a language. Reading does not create anything, so it is safe in computeds. */

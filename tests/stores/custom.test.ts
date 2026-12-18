@@ -174,3 +174,24 @@ describe('hiding built-in words', () => {
     expect(s.of('en').extra).toEqual({});
   });
 });
+
+describe('broken saves', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', memoryStorage());
+  });
+
+  it('leaves out a language whose data is broken and keeps the others', () => {
+    saveJson('pantomime:custom', {
+      en: { categories: [{ id: 'c-abc', name: 'Cars', words: { 1: ['car'], 2: [], 3: [] } }] },
+      fa: { categories: [null] },
+    });
+    const store = fresh();
+    expect(store.of('en').categories.map((c) => c.name)).toEqual(['Cars']);
+    expect(store.of('fa').categories).toEqual([]);
+  });
+
+  it('ignores saved data that is not an object', () => {
+    saveJson('pantomime:custom', ['nope']);
+    expect(fresh().data).toEqual({});
+  });
+});

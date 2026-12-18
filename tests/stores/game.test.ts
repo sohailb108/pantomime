@@ -177,3 +177,55 @@ describe('game store persistence', () => {
     expect(history['en']).toBeUndefined();
   });
 });
+
+describe('broken saves', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', memoryStorage());
+  });
+
+  it.each([
+    ['not an object', 'oops'],
+    ['no state', {}],
+    ['state without teams', { state: { tiles: [], settings: {} } }],
+    [
+      'settings without the single-word part',
+      {
+        state: {
+          teams: [{}, {}],
+          tiles: [],
+          currentTeam: 0,
+          status: 'playing',
+          goldQueue: [],
+          settings: { multi: {}, gold: {} },
+        },
+      },
+    ],
+  ])('discards a saved game with %s instead of failing', (_name, data) => {
+    saveJson('pantomime:game', data);
+    const store = freshStore();
+    expect(store.state).toBeNull();
+    expect(loadJson('pantomime:game')).toBeNull();
+  });
+
+  it('keeps a game saved before tile points existed', () => {
+    const a = freshStore();
+    a.start(options);
+    const state = JSON.parse(JSON.stringify(a.state)) as { settings: { points?: unknown } };
+    delete state.settings.points;
+    saveJson('pantomime:game', { state, lang: 'en' });
+    const b = freshStore();
+    expect(b.state?.settings.points).toEqual(DEFAULT_GAME_SETTINGS.points);
+  });
+
+  it('drops history entries that are not word lists', async () => {
+    saveJson('pantomime:history', { en: { 'animals:1': ['cat', 3], 'animals:2': 'x' }, fa: 5 });
+    const store = freshStore();
+    store.start(options);
+    // The broken entries are gone, the words kept are still known as seen.
+    store.markTileSeen('animals', 1, 'dog');
+    await nextTick();
+    expect(loadJson<Record<string, Record<string, string[]>>>('pantomime:history')).toEqual({
+      en: { 'animals:1': ['cat', 'dog'] },
+    });
+  });
+});

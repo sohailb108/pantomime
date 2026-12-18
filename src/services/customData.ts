@@ -329,7 +329,18 @@ export function parseImport(text: string): ParsedImport {
     return { ok: false, error: 'invalid' };
   }
   if (raw.schema !== EXPORT_SCHEMA) return { ok: false, error: 'schema' };
+  const cleaned = cleanLang(raw);
+  return cleaned.ok ? { ok: true, lang: raw.lang, data: cleaned.data } : cleaned;
+}
 
+/**
+ * Checks and cleans the custom content of one language, from an imported file or from storage.
+ * Anything unexpected rejects all of it, so broken data never reaches the app.
+ */
+export function cleanLang(
+  raw: unknown,
+): { ok: true; data: CustomLang } | { ok: false; error: 'invalid' | 'tooLarge' } {
+  if (!isObject(raw)) return { ok: false, error: 'invalid' };
   const data = emptyLang();
 
   const cats = raw.categories ?? [];
@@ -376,7 +387,7 @@ export function parseImport(text: string): ParsedImport {
     if (LISTS.some((l) => cleaned[l].length > 0)) data.overrides[id] = cleaned;
   }
 
-  return { ok: true, lang: raw.lang, data };
+  return { ok: true, data };
 }
 
 /**

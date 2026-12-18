@@ -70,7 +70,9 @@ function mergedSettings(saved: Partial<Settings> | undefined): Settings {
  * game (teams, categories, mode and settings), so players can accept it and go straight on.
  */
 export const useSetupStore = defineStore('setup', () => {
-  const saved = loadJson<SavedSetup>(SETUP_STORAGE_KEY);
+  const raw = loadJson<unknown>(SETUP_STORAGE_KEY);
+  // Anything but an object is broken; each field below is checked again on its own.
+  const saved = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as SavedSetup) : null;
   const settingsStore = useSettingsStore();
   /** The word language the player picked, or null while the words follow the interface language. */
   const wordLanguage = ref<string | null>(
@@ -100,7 +102,9 @@ export const useSetupStore = defineStore('setup', () => {
     Array.isArray(saved?.categoryIds) ? saved.categoryIds.filter((c) => typeof c === 'string') : [],
   );
   const knownCategoryIds = ref<string[]>(
-    Array.isArray(saved?.knownCategoryIds) ? saved.knownCategoryIds : [],
+    Array.isArray(saved?.knownCategoryIds)
+      ? saved.knownCategoryIds.filter((c) => typeof c === 'string')
+      : [],
   );
   const mode = ref<Mode>(saved?.mode === 'multi' ? 'multi' : 'single');
   const settings = ref<Settings>(mergedSettings(saved?.settings));

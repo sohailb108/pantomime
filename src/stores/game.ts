@@ -5,6 +5,7 @@ import { TEAM_COLORS } from '@/config/teamColors';
 import { createGame, declineGoldAttempt, finishTurn, resolveGoldAttempt } from '@/game/game';
 import { historyNamespace, readContent } from '@/game/content';
 import type { Content, Difficulty, GameState, Mode, ScoreDelta, Settings, TurnWord } from '@/game/types';
+import { MIN_TEAMS } from '@/game/board';
 import { buildDeck, isPoolExhausted } from '@/game/words';
 import { loadJson, removeKey, saveJson } from '@/services/storage';
 import { getGoldPool, getPool } from '@/services/words';
@@ -23,40 +24,95 @@ interface SavedGame {
 /** Words shown so far: language, then pool id, then words. Kept across games. */
 type History = Record<string, Record<string, string[]>>;
 
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Whether a saved state has the parts the pages rely on; the migrations fill in the rest. */
+function looksLikeGame(s: unknown): s is GameState {
+  if (!isObject(s) || !isObject(s.settings)) return false;
+  // `points` is not required: games saved before it existed get it from the migration.
+  const { multi, single, gold } = s.settings;
+  return (
+    Array.isArray(s.teams) &&
+    s.teams.length >= MIN_TEAMS &&
+    s.teams.every(isObject) &&
+    Array.isArray(s.tiles) &&
+    s.tiles.every(isObject) &&
+    typeof s.currentTeam === 'number' &&
+    ['playing', 'gold', 'finished'].includes(s.status as string) &&
+    Array.isArray(s.goldQueue) &&
+    isObject(multi) &&
+    isObject(single) &&
+    isObject(single.timerSeconds) &&
+    isObject(gold)
+  );
+}
+
+/** Fills settings and fields that games saved by older versions do not have. */
+function migrate(state: GameState): void {
+  // Games saved before tile points were configurable have no points setting.
+  state.settings.points ??= { ...DEFAULT_GAME_SETTINGS.points };
+  state.settings.single.stealHalf ??= false;
+  // Games saved before acting hints existed use the default penalty.
+  state.settings.single.hint ??= true;
+  state.settings.single.hintPenalty ??= DEFAULT_GAME_SETTINGS.single.hintPenalty;
+  state.settings.single.hintHalf ??= false;
+  state.settings.single.allowRevert ??= DEFAULT_GAME_SETTINGS.single.allowRevert;
+  // Games saved before the reveal existed are already under way.
+  state.startRevealed ??= true;
+  // The starter of older games is unknown, so their turn order shows from team 0.
+  state.starter ??= 0;
+  // Games saved before gold results were kept have none.
+  state.goldResults ??= [];
+  // Games saved before the review screen kept no words.
+  state.played ??= [];
+  state.settings.gold.timerSeconds ??= DEFAULT_GAME_SETTINGS.gold.timerSeconds;
+  // Games saved when teams still had names get palette colors by team order.
+  state.teams.forEach((team, i) => {
+    team.color ??= TEAM_COLORS[i % TEAM_COLORS.length]!.id;
+  });
+}
+
+/** The saved game, or null when there is none or it is broken (then it is discarded). */
+function loadSavedGame(): SavedGame | null {
+  const saved = loadJson<SavedGame>(GAME_STORAGE_KEY);
+  if (saved === null) return null;
+  try {
+    if (!isObject(saved) || !looksLikeGame(saved.state)) throw new Error('Broken saved game');
+    migrate(saved.state);
+    return saved;
+  } catch {
+    removeKey(GAME_STORAGE_KEY);
+    return null;
+  }
+}
+
+/** The saved word history without anything that is not a list of words. */
+function cleanHistory(saved: unknown): History {
+  const history: History = {};
+  if (!isObject(saved)) return history;
+  for (const [ns, pools] of Object.entries(saved)) {
+    if (!isObject(pools)) continue;
+    const kept: Record<string, string[]> = {};
+    for (const [pool, words] of Object.entries(pools)) {
+      if (Array.isArray(words)) kept[pool] = words.filter((w): w is string => typeof w === 'string');
+    }
+    history[ns] = kept;
+  }
+  return history;
+}
+
 /** The active game (auto-saved) and the word history. */
 export const useGameStore = defineStore('game', () => {
-  const saved = loadJson<SavedGame>(GAME_STORAGE_KEY);
+  const saved = loadSavedGame();
   const state = ref<GameState | null>(saved?.state ?? null);
-  // Games saved before tile points were configurable have no points setting.
-  if (state.value) {
-    state.value.settings.points ??= { ...DEFAULT_GAME_SETTINGS.points };
-    state.value.settings.single.stealHalf ??= false;
-    // Games saved before acting hints existed use the default penalty.
-    state.value.settings.single.hint ??= true;
-    state.value.settings.single.hintPenalty ??= DEFAULT_GAME_SETTINGS.single.hintPenalty;
-    state.value.settings.single.hintHalf ??= false;
-    state.value.settings.single.allowRevert ??= DEFAULT_GAME_SETTINGS.single.allowRevert;
-    // Games saved before the reveal existed are already under way.
-    state.value.startRevealed ??= true;
-    // The starter of older games is unknown, so their turn order shows from team 0.
-    state.value.starter ??= 0;
-    // Games saved before gold results were kept have none.
-    state.value.goldResults ??= [];
-    // Games saved before the review screen kept no words.
-    state.value.played ??= [];
-    state.value.settings.gold.timerSeconds ??= DEFAULT_GAME_SETTINGS.gold.timerSeconds;
-    // Games saved when teams still had names get palette colors by team order.
-    state.value.teams.forEach((team, i) => {
-      team.color ??= TEAM_COLORS[i % TEAM_COLORS.length]!.id;
-    });
-  }
   /** What the game's words come from, fixed when the game starts. An old save is normal content. */
   const content = ref<Content>(readContent(saved?.content, saved?.lang ?? 'fa'));
   /** Language the game's words come from. */
   const lang = computed(() => content.value.lang);
   /** Tile the current team picked on the board. Not saved: an interrupted turn restarts. */
   const pickedTile = ref<number | null>(null);
-  const history = ref<History>(loadJson<History>(HISTORY_STORAGE_KEY) ?? {});
+  const history = ref<History>(cleanHistory(loadJson<unknown>(HISTORY_STORAGE_KEY)));
 
   watch(
     [state, content],
