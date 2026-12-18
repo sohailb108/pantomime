@@ -1,8 +1,12 @@
 {
+  "id": "./",
   "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#027be3",
-  "display_override": ["fullscreen", "minimal-ui"],
+  "display_override": [
+    "fullscreen",
+    "minimal-ui"
+  ],
   "display": "standalone",
   "icons": [
     {
@@ -41,6 +45,36 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "monochrome"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshots/home.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "صفحهٔ اصلی"
+    },
+    {
+      "src": "screenshots/setup.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "ساختن بازی جدید"
+    },
+    {
+      "src": "screenshots/board.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "صفحهٔ بازی با امتیاز تیم‌ها"
+    },
+    {
+      "src": "screenshots/turn.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "کلمه‌ای که بازیگر نمایش می‌دهد"
     }
   ]
 }
