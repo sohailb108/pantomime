@@ -1,1 +1,19 @@
-[]
+[
+  {
+    "version": "0.9.4",
+    "changes": {
+      "en": [
+        "Leaving a turn after the word was shown now asks whether to count it as a fail or play it again later.",
+        "The words file now also includes the words you hid or moved in the learning packs.",
+        "The app tells you when it can't save on this device.",
+        "Bold Persian text looks cleaner."
+      ],
+      "fa": [
+        "اگر بعد از دیدن کلمه از نوبت بیرون بروید، حالا می‌پرسد که باخت حساب شود یا بعداً دوباره بازی شود.",
+        "فایل کلمه‌ها حالا کلمه‌هایی را هم که در بسته‌های آموزشی پنهان یا جابه‌جا کرده‌اید دارد.",
+        "اگر ذخیره روی این دستگاه نشود، برنامه به شما خبر می‌دهد.",
+        "متن پررنگ فارسی تمیزتر دیده می‌شود."
+      ]
+    }
+  }
+]
