@@ -116,7 +116,7 @@ describe('word pools', () => {
     const custom = useCustomStore();
     custom.addWord('en', 'animals', 1, 'zebra-x');
     const change = changePoolWord(normalContent('en'), 'animals', 1, 'zebra-x', 2)!;
-    expect(change).toMatchObject({ before: null, custom: { addedTo: 2 }, now: 2 });
+    expect(change).toMatchObject({ before: null, custom: { word: 'zebra-x', addedTo: 2 }, now: 2 });
     expect(custom.wordsOf('en', 'animals', 1)).not.toContain('zebra-x');
     expect(custom.wordsOf('en', 'animals', 2)).toContain('zebra-x');
     revertPoolChange(change);
@@ -129,7 +129,7 @@ describe('word pools', () => {
     custom.addWord('en', 'animals', 1, 'zebra-x');
     custom.addWord('en', 'animals', 2, 'Zebra-X');
     const change = changePoolWord(normalContent('en'), 'animals', 1, 'zebra-x', 2)!;
-    expect(change.custom).toEqual({ addedTo: null });
+    expect(change.custom).toEqual({ word: 'zebra-x', addedTo: null });
     expect(custom.wordsOf('en', 'animals', 1)).toEqual([]);
     revertPoolChange(change);
     expect(custom.wordsOf('en', 'animals', 1)).toEqual(['zebra-x']);
@@ -150,10 +150,25 @@ describe('word pools', () => {
     custom.addWord('en', 'animals', 1, word.toUpperCase());
     const twin = changePoolWord(normalContent('en'), 'animals', 1, word.toUpperCase(), 'hidden')!;
     expect(twin.before).toBe('native');
-    expect(twin.custom).toEqual({ addedTo: null });
+    expect(twin.custom).toEqual({ word: word.toUpperCase(), addedTo: null });
     expect(getPool(normalContent('en'), 'animals', 1).map((w) => w.toLowerCase())).not.toContain(word.toLowerCase());
     revertPoolChange(twin);
     expect(getPool(normalContent('en'), 'animals', 1).map((w) => w.toLowerCase())).toContain(word.toLowerCase());
+  });
+
+  it('hides a custom spelling variant too when the pool shows the built-in spelling', () => {
+    const custom = useCustomStore();
+    const variant = word.toUpperCase();
+    custom.addWord('en', 'animals', 1, variant);
+    // The pool shows one spelling, the built-in one, and that is what the result screen passes.
+    expect(getPool(normalContent('en'), 'animals', 1)).toContain(word);
+    const change = changePoolWord(normalContent('en'), 'animals', 1, word, 'hidden')!;
+    expect(change.custom).toEqual({ word: variant, addedTo: null });
+    const lower = getPool(normalContent('en'), 'animals', 1).map((w) => w.toLowerCase());
+    expect(lower).not.toContain(word.toLowerCase());
+    // Taking it back restores the custom word with its own spelling.
+    revertPoolChange(change);
+    expect(custom.wordsOf('en', 'animals', 1)).toEqual([variant]);
   });
 
   it('draws a word once when a custom word matches a built-in one at the same level', () => {

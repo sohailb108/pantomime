@@ -151,8 +151,11 @@ export interface PoolChange {
   pack: Level | null;
   /** The built-in word's place before the change, or null when it is not a built-in word. */
   before: Placement | null;
-  /** The custom word of that name: whether it was taken out of `level`, and where it was added. */
-  custom: { addedTo: Difficulty | null } | null;
+  /**
+   * The custom word of that name: its own spelling (it can differ from the built-in word's in case or
+   * letter variants), and where it was added when it was moved.
+   */
+  custom: { word: string; addedTo: Difficulty | null } | null;
   /** The difficulty the word is at now, or null when it is out of the game. */
   now: Difficulty | null;
 }
@@ -176,7 +179,10 @@ export function changePoolWord(
   const lang = content.lang;
   const custom = useCustomStore();
   const isBuiltin = hasWord(builtinPool(content, categoryId, level), word);
-  const isCustom = custom.wordsOf(lang, categoryId, level).includes(word);
+  // The pool shows one spelling of a word that is both built-in and custom, so match the way it does.
+  const key = compareKey(word);
+  const customWord = custom.wordsOf(lang, categoryId, level).find((w) => compareKey(w) === key);
+  const isCustom = customWord !== undefined;
   if (!isBuiltin && !isCustom) return null;
   if (target === level) return null;
   // Back to where the pack put it only means something for a word that was placed elsewhere.
@@ -188,13 +194,13 @@ export function changePoolWord(
   const place: Placement = target === native ? 'native' : target;
 
   let customAddedTo: Difficulty | null = null;
-  if (isCustom && target !== 'native') {
+  if (customWord !== undefined && target !== 'native') {
     if (target !== 'hidden') {
-      const result = custom.addWord(lang, categoryId, target, word);
+      const result = custom.addWord(lang, categoryId, target, customWord);
       if (result !== 'ok' && result !== 'duplicate') return null;
       if (result === 'ok') customAddedTo = target;
     }
-    custom.removeWord(lang, categoryId, level, word);
+    custom.removeWord(lang, categoryId, level, customWord);
   }
   const before = isBuiltin ? custom.placementOf(lang, categoryId, word) : null;
   if (isBuiltin) custom.placeWord(lang, categoryId, word, place);
@@ -207,7 +213,8 @@ export function changePoolWord(
     level,
     pack: null,
     before,
-    custom: isCustom && target !== 'native' ? { addedTo: customAddedTo } : null,
+    custom:
+      customWord !== undefined && target !== 'native' ? { word: customWord, addedTo: customAddedTo } : null,
     now,
   };
 }
@@ -247,8 +254,9 @@ export function revertPoolChange(change: PoolChange) {
   const custom = useCustomStore();
   if (change.before !== null) custom.placeWord(lang, categoryId, word, change.before);
   if (change.custom) {
-    if (change.custom.addedTo !== null) custom.removeWord(lang, categoryId, change.custom.addedTo, word);
-    custom.addWord(lang, categoryId, level, word);
+    const own = change.custom.word;
+    if (change.custom.addedTo !== null) custom.removeWord(lang, categoryId, change.custom.addedTo, own);
+    custom.addWord(lang, categoryId, level, own);
   }
 }
 
