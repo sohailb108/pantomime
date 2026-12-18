@@ -36,6 +36,9 @@ jobs:
       # The default build uses relative paths, so it works under /<repo>/ and later under any
       # folder of another host without changes.
       - run: npx quasar build -m pwa
+        env:
+          # Absolute address for the link preview image (index.html). Change it with a custom domain.
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/pwa

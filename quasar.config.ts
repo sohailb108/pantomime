@@ -11,6 +11,12 @@ import {
   THEME_COLOR,
 } from './src/config/app';
 
+/** The site's address with a trailing slash, or '' when not set. */
+function siteUrl(raw: string | undefined): string {
+  const url = raw?.trim() ?? '';
+  return url === '' || url.endsWith('/') ? url : `${url}/`;
+}
+
 export default defineConfig((ctx) => {
   return {
     // https://v2.quasar.dev/quasar-cli-vite/prefetch-feature
@@ -23,6 +29,10 @@ export default defineConfig((ctx) => {
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#css
     css: ['app.scss'],
+
+    // Link previews need an absolute image URL, which the relative build cannot know. CI passes
+    // the site's address in SITE_URL; without it the preview has text only.
+    htmlVariables: { siteUrl: siteUrl(process.env.SITE_URL) },
 
     // https://github.com/quasarframework/quasar/tree/dev/extras
     extras: [
