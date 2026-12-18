@@ -316,7 +316,7 @@ const leave = useLeaveGuard(() => phase.value !== 'handoff' && phase.value !== '
 // The turn is already decided on the result screen: leaving it any way (home, back button) still
 // scores it, so the tile is not left unplayed.
 onBeforeRouteLeave(() => {
-  if (phase.value === 'result') game.finish(deltas.value);
+  if (phase.value === 'result') game.finish(deltas.value, turnWords());
 });
 watch(leave.open, (open) => {
   if (open) {

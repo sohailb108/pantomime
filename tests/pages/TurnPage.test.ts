@@ -416,6 +416,16 @@ describe('TurnPage', () => {
       await flushPromises();
       expect(outcomes(game)).toEqual([['alpha', 'guessed', false]]);
     });
+
+    it('keeps the words when the result screen is left without Next', async () => {
+      const { wrapper, game, router } = await open('single', ['alpha']);
+      await press(wrapper, en.showWord);
+      await press(wrapper, en.start);
+      await press(wrapper, en.guessed);
+      await router.push('/');
+      await flushPromises();
+      expect(outcomes(game)).toEqual([['alpha', 'guessed', false]]);
+    });
   });
 
   describe('acting hint', () => {
