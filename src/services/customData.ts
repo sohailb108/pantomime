@@ -41,6 +41,11 @@ export const MAX_NAME_LENGTH = 30;
 /** Keys of `extra` and `overrides`: built-in or custom category ids. Rules out keys like __proto__. */
 const CATEGORY_KEY = /^[a-z0-9][a-z0-9-]{0,40}$/;
 export const EXPORT_SCHEMA = 1;
+/**
+ * Largest words file accepted for import. A real export cannot be much bigger than what local
+ * storage holds (about 5 MB), so this only stops a wrong file from freezing the page while it is read.
+ */
+export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
 export function emptyWords(): WordsByDifficulty {
   return { 1: [], 2: [], 3: [] };

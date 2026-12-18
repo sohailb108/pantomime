@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '@/i18n';
 import PacksPage from '@/pages/PacksPage.vue';
-import { buildExport, emptyWords, normalizeLang } from '@/services/customData';
+import { buildExport, emptyWords, MAX_IMPORT_BYTES, normalizeLang } from '@/services/customData';
 import { listBuiltinCategories } from '@/services/builtinPacks';
 import { useCustomStore } from '@/stores/custom';
 import { useSettingsStore } from '@/stores/settings';
@@ -151,6 +151,20 @@ describe('PacksPage', () => {
       const { wrapper, custom } = await openPacks();
       await chooseFile('not json');
       expect(wrapper.find('.status-banner').text()).toContain(en.importErr.invalid);
+      expect(custom.of('en').categories).toHaveLength(0);
+    });
+
+    it('rejects a file that is too big without reading it', async () => {
+      const { wrapper, custom } = await openPacks();
+      const input = document.body.querySelector<HTMLInputElement>('input[type="file"]')!;
+      const file = new File(['{}'], 'words.json', { type: 'application/json' });
+      Object.defineProperty(file, 'size', { value: MAX_IMPORT_BYTES + 1 });
+      const read = vi.spyOn(file, 'text');
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      input.dispatchEvent(new Event('change'));
+      await flushPromises();
+      expect(read).not.toHaveBeenCalled();
+      expect(wrapper.find('.status-banner').text()).toContain(en.importErr.fileTooBig);
       expect(custom.of('en').categories).toHaveLength(0);
     });
 

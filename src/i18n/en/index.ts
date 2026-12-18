@@ -298,6 +298,7 @@ export default {
       schema: 'This file comes from a different version of the app.',
       language: 'This file is for another language. Switch the language and try again.',
       tooLarge: 'The file has too many categories.',
+      fileTooBig: 'This file is too big to be a words file.',
     },
   },
   results: {

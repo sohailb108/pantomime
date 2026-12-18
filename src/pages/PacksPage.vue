@@ -89,7 +89,7 @@ import { useRouter } from 'vue-router';
 import HiddenWords from '@/components/HiddenWords.vue';
 import WordLanguagePicker from '@/components/WordLanguagePicker.vue';
 import { DIFFICULTIES, type Level } from '@/game/types';
-import { GOLD_ID, isComplete, MAX_NAME_LENGTH } from '@/services/customData';
+import { GOLD_ID, isComplete, MAX_IMPORT_BYTES, MAX_NAME_LENGTH } from '@/services/customData';
 import { formatNumber } from '@/services/format';
 import { normalContent } from '@/game/content';
 import { hasLearning } from '@/services/learningPacks';
@@ -206,6 +206,10 @@ async function doImport(event: Event) {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
+  if (file.size > MAX_IMPORT_BYTES) {
+    say(t('packs.importErr.fileTooBig'), false);
+    return;
+  }
   let content: string;
   try {
     content = await file.text();
