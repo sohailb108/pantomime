@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { DEFAULT_LANGUAGE } from '@/config/app';
 import { DEFAULT_PALETTE, getPalette } from '@/config/palettes';
+import { languages } from '@/i18n/languages';
 import { saveFailed } from '@/services/storage';
 
 const KEY = 'pantomime:settings';
@@ -14,12 +15,28 @@ interface Persisted {
   palette: string;
 }
 
-function load(): Partial<Persisted> {
+/** The saved settings; a value of the wrong type, or a language the app no longer has, is left out. */
+function load(): { [K in keyof Persisted]?: Persisted[K] | undefined } {
+  let raw: unknown;
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Persisted>;
+    raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
   } catch {
     return {};
   }
+  if (typeof raw !== 'object' || raw === null) return {};
+  const r = raw as Record<string, unknown>;
+  const bool = (v: unknown) => (typeof v === 'boolean' ? v : undefined);
+  return {
+    language: isLanguage(r.language) ? r.language : undefined,
+    dark: bool(r.dark),
+    sound: bool(r.sound),
+    vibration: bool(r.vibration),
+    palette: typeof r.palette === 'string' ? r.palette : undefined,
+  };
+}
+
+function isLanguage(code: unknown): code is string {
+  return languages.some((l) => l.code === code);
 }
 
 export const useSettingsStore = defineStore('settings', () => {
@@ -49,6 +66,7 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function setLanguage(code: string) {
+    if (!isLanguage(code)) return;
     language.value = code;
     persist();
   }

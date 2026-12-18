@@ -61,4 +61,28 @@ describe('settings store', () => {
     s.setDark(true);
     expect(s.dark).toBe(true);
   });
+
+  it('ignores a saved language the app does not have, and values of the wrong type', () => {
+    data.set(
+      'pantomime:settings',
+      JSON.stringify({ language: 'de', dark: 'yes', sound: false, vibration: 1, palette: 5 }),
+    );
+    const s = fresh();
+    expect(s.language).toBe(DEFAULT_LANGUAGE);
+    expect(s.dark).toBe(false);
+    expect(s.sound).toBe(false);
+    expect(s.vibration).toBe(true);
+    expect(s.palette).toBe(DEFAULT_PALETTE);
+  });
+
+  it('ignores saved settings that are not an object', () => {
+    data.set('pantomime:settings', '"en"');
+    expect(fresh().language).toBe(DEFAULT_LANGUAGE);
+  });
+
+  it('refuses to switch to a language the app does not have', () => {
+    const s = fresh();
+    s.setLanguage('de');
+    expect(s.language).toBe(DEFAULT_LANGUAGE);
+  });
 });
