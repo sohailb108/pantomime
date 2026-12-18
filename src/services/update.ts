@@ -66,8 +66,18 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
   }
 }
 
-/** Wipes everything this app keeps on the device, then reloads it from the network. */
+/** Prefix of every localStorage key the app writes. */
+const STORAGE_PREFIX = 'pantomime:';
+
+/**
+ * Wipes what this app keeps on the device, then reloads it from the network. Only the app's own
+ * data goes: on a shared origin (GitHub Pages serves every project of an account from one origin)
+ * other apps keep their service workers, caches and storage.
+ */
 export async function resetApp(): Promise<void> {
+  // The folder the app is served from. Its service worker has this scope, and Workbox puts the scope
+  // in the names of the caches it creates.
+  const scope = new URL('.', window.location.href).href;
   // Each step is best-effort: one failing must not stop the others.
   const attempt = async (step: () => unknown) => {
     try {
@@ -78,27 +88,18 @@ export async function resetApp(): Promise<void> {
   };
   await attempt(async () => {
     const regs = await navigator.serviceWorker.getRegistrations();
-    await Promise.all(regs.map((r) => r.unregister()));
+    await Promise.all(regs.filter((r) => r.scope.startsWith(scope)).map((r) => r.unregister()));
   });
   await attempt(async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.map((k) => caches.delete(k)));
-  });
-  await attempt(async () => {
-    const dbs = await indexedDB.databases();
-    await Promise.all(
-      dbs.map(
-        (db) =>
-          new Promise<void>((resolve) => {
-            if (!db.name) return resolve();
-            const req = indexedDB.deleteDatabase(db.name);
-            req.onsuccess = req.onerror = req.onblocked = () => resolve();
-          }),
-      ),
-    );
+    await Promise.all(keys.filter((k) => k.includes(scope)).map((k) => caches.delete(k)));
   });
   // Last, right before the reload, so no store watcher can write its state back in between.
-  await attempt(() => localStorage.clear());
-  await attempt(() => sessionStorage.clear());
+  await attempt(() => {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    for (const key of keys) {
+      if (key?.startsWith(STORAGE_PREFIX)) localStorage.removeItem(key);
+    }
+  });
   window.location.reload();
 }

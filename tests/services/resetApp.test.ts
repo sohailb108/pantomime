@@ -1,65 +1,59 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetApp } from '@/services/update';
 
+const APP = 'https://user.github.io/pantomime/';
+const OTHER = 'https://user.github.io/other/';
+
 /** Records every wipe step in order, so tests can check what ran and when. */
 let log: string[];
 
 interface Fakes {
-  registrations?: () => Promise<{ unregister: () => Promise<boolean> }[]>;
+  registrations?: () => Promise<{ scope: string; unregister: () => Promise<boolean> }[]>;
   cacheKeys?: () => Promise<string[]>;
-  databases?: () => Promise<{ name?: string }[]>;
-  clearLocal?: () => void;
-  clearSession?: () => void;
+  storageKeys?: string[];
+  removeItem?: (key: string) => void;
+}
+
+function registration(scope: string) {
+  return {
+    scope,
+    unregister: () => {
+      log.push(`unregister:${scope}`);
+      return Promise.resolve(true);
+    },
+  };
 }
 
 function install(f: Fakes = {}) {
   vi.stubGlobal('navigator', {
     serviceWorker: {
       getRegistrations:
-        f.registrations ??
-        (() =>
-          Promise.resolve([
-            {
-              unregister: () => {
-                log.push('unregister');
-                return Promise.resolve(true);
-              },
-            },
-          ])),
+        f.registrations ?? (() => Promise.resolve([registration(APP), registration(OTHER)])),
     },
   });
   vi.stubGlobal('caches', {
-    keys: f.cacheKeys ?? (() => Promise.resolve(['precache', 'runtime'])),
+    keys:
+      f.cacheKeys ??
+      (() =>
+        Promise.resolve([`pantomime-precache-v2-${APP}`, `other-precache-v2-${OTHER}`])),
     delete: (k: string) => {
       log.push(`cache:${k}`);
       return Promise.resolve(true);
     },
   });
-  vi.stubGlobal('indexedDB', {
-    databases: f.databases ?? (() => Promise.resolve([{ name: 'db1' }])),
-    deleteDatabase: (name: string) => {
-      log.push(`idb:${name}`);
-      const req: { onsuccess?: () => void } = {};
-      queueMicrotask(() => req.onsuccess?.());
-      return req;
-    },
-  });
+  const keys = f.storageKeys ?? ['pantomime:game', 'other-app:data', 'pantomime:settings'];
   vi.stubGlobal('localStorage', {
-    clear:
-      f.clearLocal ??
-      (() => {
-        log.push('local');
-      }),
-  });
-  vi.stubGlobal('sessionStorage', {
-    clear:
-      f.clearSession ??
-      (() => {
-        log.push('session');
+    length: keys.length,
+    key: (i: number) => keys[i] ?? null,
+    removeItem:
+      f.removeItem ??
+      ((key: string) => {
+        log.push(`local:${key}`);
       }),
   });
   vi.stubGlobal('window', {
     location: {
+      href: `${APP}#/about`,
       reload: () => {
         log.push('reload');
       },
@@ -75,77 +69,41 @@ describe('resetApp', () => {
     vi.unstubAllGlobals();
   });
 
-  it('wipes workers, caches, databases and storage, then reloads last', async () => {
+  it("wipes only the app's worker, caches and storage, then reloads last", async () => {
     install();
     await resetApp();
     expect(log).toEqual([
-      'unregister',
-      'cache:precache',
-      'cache:runtime',
-      'idb:db1',
-      'local',
-      'session',
+      `unregister:${APP}`,
+      `cache:pantomime-precache-v2-${APP}`,
+      'local:pantomime:game',
+      'local:pantomime:settings',
       'reload',
     ]);
   });
 
-  it('clears local storage only after the other steps, so nothing can write it back', async () => {
+  it('leaves other apps on the same origin alone', async () => {
     install();
     await resetApp();
-    expect(log.indexOf('local')).toBeGreaterThan(log.indexOf('idb:db1'));
-    expect(log.at(-1)).toBe('reload');
+    expect(log.some((l) => l.includes(OTHER) || l.includes('other-app'))).toBe(false);
   });
 
-  it('unregisters every registration and deletes every cache and database', async () => {
+  it('does not mistake a folder that only starts with the same name for the app', async () => {
+    const lookalike = 'https://user.github.io/pantomime-old/';
     install({
-      registrations: () =>
-        Promise.resolve(
-          ['a', 'b'].map((n) => ({
-            unregister: () => {
-              log.push(`unregister:${n}`);
-              return Promise.resolve(true);
-            },
-          })),
-        ),
-      cacheKeys: () => Promise.resolve(['c1', 'c2', 'c3']),
-      databases: () => Promise.resolve([{ name: 'x' }, { name: 'y' }]),
+      registrations: () => Promise.resolve([registration(lookalike)]),
+      cacheKeys: () => Promise.resolve([`x-precache-v2-${lookalike}`]),
     });
     await resetApp();
-    expect(log).toEqual(
-      expect.arrayContaining([
-        'unregister:a',
-        'unregister:b',
-        'cache:c1',
-        'cache:c2',
-        'cache:c3',
-        'idb:x',
-        'idb:y',
-      ]),
-    );
-  });
-
-  it('skips databases without a name', async () => {
-    install({ databases: () => Promise.resolve([{}, { name: 'real' }]) });
-    await resetApp();
-    expect(log.filter((l) => l.startsWith('idb:'))).toEqual(['idb:real']);
+    expect(log).toEqual(['local:pantomime:game', 'local:pantomime:settings', 'reload']);
   });
 
   it.each([
     ['service workers', { registrations: () => Promise.reject(new Error('no sw')) }],
     ['caches', { cacheKeys: () => Promise.reject(new Error('no caches')) }],
-    ['databases', { databases: () => Promise.reject(new Error('no idb listing')) }],
     [
       'local storage',
       {
-        clearLocal: () => {
-          throw new Error('denied');
-        },
-      },
-    ],
-    [
-      'session storage',
-      {
-        clearSession: () => {
+        removeItem: () => {
           throw new Error('denied');
         },
       },
@@ -154,8 +112,5 @@ describe('resetApp', () => {
     install(fakes);
     await expect(resetApp()).resolves.toBeUndefined();
     expect(log.at(-1)).toBe('reload');
-    // The other steps still ran.
-    const steps = ['unregister', 'cache:precache', 'idb:db1', 'local', 'session'];
-    expect(steps.filter((s) => log.includes(s)).length).toBeGreaterThanOrEqual(4);
   });
 });
