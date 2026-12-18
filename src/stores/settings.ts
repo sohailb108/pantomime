@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { DEFAULT_LANGUAGE } from '@/config/app';
 import { DEFAULT_PALETTE, getPalette } from '@/config/palettes';
+import { saveFailed } from '@/services/storage';
 
 const KEY = 'pantomime:settings';
 
@@ -43,6 +44,7 @@ export const useSettingsStore = defineStore('settings', () => {
       );
     } catch {
       // Storage full or blocked (private mode): the setting still applies for this session.
+      saveFailed.value = true;
     }
   }
 

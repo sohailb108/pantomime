@@ -221,6 +221,9 @@ export default {
     title: "What's new in {version}",
     ok: 'Got it',
   },
+  storage: {
+    saveFailed: "Couldn't save on this device: its storage is full or blocked. Recent changes will be lost when the app closes.",
+  },
   update: {
     reset: 'Reset the app',
     resetTitle: 'Reset everything?',
