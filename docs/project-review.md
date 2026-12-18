@@ -9,11 +9,11 @@ Items 1, 6, 7, 8 and 9: they can lose user data or break the app.
 
 ## Security
 
-- [ ] **1. "Reset app" wipes the whole origin.** `resetApp()` (`src/services/update.ts`) unregisters every
+- [x] **1. "Reset app" wipes the whole origin.** `resetApp()` (`src/services/update.ts`) unregisters every
   service worker, deletes every cache and IndexedDB database, and calls `localStorage.clear()`. On GitHub
   Pages the origin `<user>.github.io` is shared by all Pages projects of the account, so a reset also wipes
   the other apps' data. Remove only `pantomime:*` keys and this app's own caches and service worker.
-- [ ] **2. CI grants deploy permissions to the build job.** `pages: write` and `id-token: write` are set
+- [x] **2. CI grants deploy permissions to the build job.** `pages: write` and `id-token: write` are set
   for the whole workflow, so the job that runs `npm ci` (third-party install scripts) has them too. Move
   them to the `deploy` job. The actions are also pinned by tag rather than commit SHA.
 - [-] **3. Unpinned MCP server.** `.vscode/mcp.json` runs `npx -y @quasar/mcp@latest`, which installs
@@ -21,30 +21,30 @@ Items 1, 6, 7, 8 and 9: they can lose user data or break the app.
 - [-] **4. No Content Security Policy.** GitHub Pages cannot send headers, but a
   `<meta http-equiv="Content-Security-Policy">` in `index.html` still adds defense in depth. Low risk
   today, as nothing is rendered with `v-html`.
-- [ ] **5. Import reads the whole file before checking its size.** `file.text()` in `PacksPage.vue` runs
+- [x] **5. Import reads the whole file before checking its size.** `file.text()` in `PacksPage.vue` runs
   before any limit, so a huge file picked by mistake can freeze the tab. Check `file.size` first.
 
 ## Bugs and reliability
 
-- [ ] **6. Failed saves are silent.** `saveJson` swallows errors. The custom word limits (100 categories ×
+- [x] **6. Failed saves are silent.** `saveJson` swallows errors. The custom word limits (100 categories ×
   3 × 2000 words × 80 characters) allow far more than the ~5 MB localStorage quota. Once full, edits look
   saved but are lost on reload, and the running game stops being saved too. Tell the user when a save
   fails.
-- [ ] **7. Stale chunks after an update.** Quasar's GenerateSW sets `skipWaiting` and `clientsClaim`, so
+- [x] **7. Stale chunks after an update.** Quasar's GenerateSW sets `skipWaiting` and `clientsClaim`, so
   a new service worker takes over while an old tab is open. When that tab then opens a page it has not
   loaded yet (for example `TurnPage-<oldhash>.js`), the file is gone from the server and the cache, and
   the navigation fails. There is no `router.onError` handler to recover, for example by reloading.
-- [ ] **8. A corrupt save can blank the app for good.** Saved game, setup and custom data only get a
+- [x] **8. A corrupt save can blank the app for good.** Saved game, setup and custom data only get a
   version check. If a store throws while initializing, the app never mounts and the Reset button cannot
   be reached. Add a global `app.config.errorHandler` and a fallback screen that offers a reset, and
   validate saved data more strictly.
-- [ ] **9. Learning review loses words.** On the turn result screen, leaving by Back or Home calls
+- [x] **9. Learning review loses words.** On the turn result screen, leaving by Back or Home calls
   `game.finish(deltas.value)` without the turn's words (the `onBeforeRouteLeave` handler in
   `TurnPage.vue`), so those words are missing from the review of a Learning game.
 - [ ] **10. Reloading restarts a turn for free.** Reloading during a turn or a gold attempt discards it:
   no failure, no reroll or hint penalty, and a fresh word. Intentional per the code comment, but players
   can use it to escape a bad word.
-- [ ] **11. Data can be evicted on iOS.** Safari may clear the storage of a site that is not installed
+- [x] **11. Data can be evicted on iOS.** Safari may clear the storage of a site that is not installed
   after about 7 days without a visit. The app never calls `navigator.storage.persist()` or suggests
   exporting.
 
@@ -57,7 +57,7 @@ Items 1, 6, 7, 8 and 9: they can lose user data or break the app.
   the Share button shows no preview.
 - [ ] **14. No initial `lang`/`dir` on `<html>` and no `<noscript>`.** The direction is only set once
   the JavaScript runs.
-- [ ] **15. Manifest is minimal.** No `id` and no `screenshots`, which Chrome on Android uses for the
+- [x] **15. Manifest is minimal.** No `id` and no `screenshots`, which Chrome on Android uses for the
   richer install dialog.
 - [-] **16. E2E tests do not run in CI.** `e2e/smoke.spec.ts` exists, but the deploy workflow never runs
   it.
@@ -67,12 +67,12 @@ Items 1, 6, 7, 8 and 9: they can lose user data or break the app.
 
 ## Performance
 
-- [ ] **19. All word packs load at startup.** The `import.meta.glob(..., { eager: true })` calls in
+- [-] **19. All word packs load at startup.** The `import.meta.glob(..., { eager: true })` calls in
   `services/words.ts`, `learningPacks.ts` and `builtinPacks.ts` put every language's packs (about 244 KB
   raw, 88 KB gzipped) into the chunk the home page needs, though a game uses one language. Load the
   active language's packs on demand. This mainly affects the first visit, since the service worker
   caches everything afterwards.
-- [ ] **20. Persian bold is synthesized.** Only Vazirmatn weight 400 is loaded, but bold is used about 78
+- [x] **20. Persian bold is synthesized.** Only Vazirmatn weight 400 is loaded, but bold is used about 78
   times, so the browser fakes it. Load the 700 weight, or the variable font.
 - [ ] **21. Full icon font.** The whole Material Icons font (128 KB woff2) ships for a few dozen icons.
   Quasar's SVG icon imports would be much smaller.
@@ -87,17 +87,17 @@ Items 1, 6, 7, 8 and 9: they can lose user data or break the app.
 
 ## Cleanup
 
-- [ ] **25. Template leftovers.**
+- [x] **25. Template leftovers.**
   - `src-pwa/sw/custom-sw.ts` only applies to InjectManifest mode, and the app uses GenerateSW.
   - `pnpm-workspace.yaml` is unused; the project uses npm.
   - `quasar.config.ts` still has the SSR, SSG, Electron, Capacitor, Cordova and BEX blocks.
   - `src-pwa/package.json` is still named `quasar-pwa-app`.
   - `src-pwa/manifest.json` sets `theme_color` and `background_color`, which the config overrides.
-- [ ] **26. Settings storage is inconsistent.** The settings store uses its own unversioned format
+- [x] **26. Settings storage is inconsistent.** The settings store uses its own unversioned format
   instead of `loadJson`/`saveJson`, and the saved `language` is not checked against the supported
   languages.
 - [-] **27. Weak ids.** `newId()` uses `Math.random`; `crypto.randomUUID()` is safer against collisions.
-- [ ] **28. One case-sensitive check.** In `changePoolWord`, `isCustom` uses `.includes(word)`, while
+- [x] **28. One case-sensitive check.** In `changePoolWord`, `isCustom` uses `.includes(word)`, while
   everything else compares with `hasWord` and ignores case. Harmless with today's callers.
 
 ## Investigation and suggestions
@@ -120,7 +120,7 @@ Effort: XS is a few lines, S is under an hour, M is a few hours, L is a larger c
 | 12 | Yes | The export file holds only one language's custom data. Hidden or moved learning words and the settings aren't included. Losing them costs little. | Later: add the learning placements to the export file (schema 2, still accepting schema 1). Settings aren't worth it. | M | Low |
 | 13 | Partly | `index.html` already has `<title>` and `<meta name="description">`, which most chat apps use for the preview. Only an image is missing, and `og:image` needs an absolute URL, which clashes with the relative-path build meant to work under any folder. | Later: add `og:title`, `og:description` and `og:type`. Add `og:image` only with a site URL passed in at build time from CI. | S | Low |
 | 14 | Mostly no | The body is empty until the JavaScript runs, so there's no visible flash. A fixed `lang`/`dir` would also be wrong for users who picked English, and the game can't run without JavaScript anyway. | Drop, or at most add a one-line `<noscript>`. | XS | Very low |
-| 15 | Partly | Without `id`, Chrome uses `start_url` as the app's identity, which is fine as long as `start_url` stays the same. Screenshots only make Chrome's install dialog richer, and they'd need images for each language. | Add `id: './'` (the same identity as today). Screenshots are optional. | XS | Low |
+| 15 | Partly | Without `id`, Chrome uses `start_url` as the app's identity, which is fine as long as `start_url` stays the same. Screenshots only make Chrome's install dialog richer, and they'd need images for each language. | Leave `id` out: a relative `id` resolves against the origin, so `'./'` would make the whole `github.io` site the app's identity. Screenshots are optional. | XS | Low |
 | 17 | Yes | An `npm audit` step would block deploys over advisories in dev-only tools, so it doesn't belong in the deploy workflow. | Turn on Dependabot alerts and security updates in the repo settings (no file needed). A monthly `dependabot.yml` is optional. | XS | Low |
 | 18 | Yes | This is content work, not code. | Keep as a note: the lists need a native German speaker. | - | - |
 | 19 | Mostly no | The service worker downloads every file on the first visit, lazy chunks included, so lazy-loading the packs saves no download. It would only skip parsing about 240 KB at startup (a few milliseconds), and it would make `getPool` async on every page. | Drop. | L | - |
