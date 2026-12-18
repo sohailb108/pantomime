@@ -27,7 +27,12 @@ export const languages: LanguageConfig[] = [
     dir: 'rtl',
     font: {
       family: "'Vazirmatn', sans-serif",
-      load: () => import('@fontsource/vazirmatn/arabic-400.css'),
+      // Bold is used for titles and buttons; without its own file the browser fakes it.
+      load: () =>
+        Promise.all([
+          import('@fontsource/vazirmatn/arabic-400.css'),
+          import('@fontsource/vazirmatn/arabic-700.css'),
+        ]),
     },
     numerals: 'arabext',
     quasarLang: () => import('quasar/lang/fa-IR'),
