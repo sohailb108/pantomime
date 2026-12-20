@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.9.5",
+    "changes": {
+      "en": [
+        "The game has a new address: pantomime.sohail.pro. Links to the old address still work.",
+        "When you share the game, the link now shows a large picture with its name in Persian and English."
+      ],
+      "fa": [
+        "بازی نشانی تازه‌ای دارد: pantomime.sohail.pro. لینک‌های نشانی قبلی هم هنوز کار می‌کنند.",
+        "وقتی بازی را به اشتراک می‌گذارید، لینک حالا یک تصویر بزرگ با نام بازی به فارسی و انگلیسی نشان می‌دهد."
+      ]
+    }
+  },
+  {
     "version": "0.9.4",
     "changes": {
       "en": [
