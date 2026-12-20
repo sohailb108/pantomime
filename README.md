@@ -42,9 +42,15 @@ The router uses hash mode, so no server rewrite rules are needed.
 ## GitHub Pages
 
 Pushing to `main` runs `.github/workflows/deploy.yml`, which type-checks, tests, builds and publishes
-`dist/pwa`. One-time setup: in the repo, Settings, Pages, set Source to GitHub Actions. The app is then
-at `https://<user>.github.io/<repo>/`. To move to your own host, copy the same `dist/pwa` folder to
-`/games/pantomime/`. Browser data (installs, saved games, custom words) does not move between addresses.
+`dist/pwa`. One-time setup: in the repo, Settings, Pages, set Source to GitHub Actions.
+
+The app is live at <https://pantomime.sohail.pro/>. The domain is set in the repo under Settings, Pages,
+Custom domain (no `CNAME` file is needed with Actions), with Enforce HTTPS on. Its DNS, at Namecheap, has
+one CNAME record: host `pantomime`, value `sohailb108.github.io.` (no path). The old address,
+`https://sohailb108.github.io/pantomime/`, redirects to it.
+
+To move to your own host, copy the same `dist/pwa` folder there. Browser data (installs, saved games,
+custom words) does not move between addresses.
 
 ## Adding a language
 

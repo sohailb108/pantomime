@@ -33,12 +33,13 @@ jobs:
       - run: npm run lint:check
       - run: npm run typecheck
       - run: npm test
-      # The default build uses relative paths, so it works under /<repo>/ and later under any
+      # The default build uses relative paths, so it works at the domain root and under any
       # folder of another host without changes.
       - run: npx quasar build -m pwa
         env:
-          # Absolute address for the link preview image (index.html). Change it with a custom domain.
-          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          # Absolute address for the link preview image (index.html): the custom domain set in
+          # Settings, Pages. Change it if the domain changes.
+          SITE_URL: https://pantomime.sohail.pro/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/pwa

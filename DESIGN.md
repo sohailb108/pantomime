@@ -275,9 +275,9 @@ Implementation notes:
 - Base path is a build-time variable (`PUBLIC_PATH`, default `./` or `/pantomime/`) wired to Quasar `publicPath`.
 - Manifest `start_url` and `scope` are relative to the base path. Service worker scope is the subfolder.
 - Build output is plain static files, ready for GitHub Pages, Cloudflare Pages, Netlify or PHP shared hosting.
-- **Current host: GitHub Pages**, project site at `https://<user>.github.io/pantomime/` (repo named `pantomime`; Pages cannot serve a free-form path like `/games/pantomime/`). `.github/workflows/deploy.yml` type-checks, tests, builds (`quasar build -m pwa`, relative paths) and publishes `dist/pwa` on every push to `main`. One-time setup: repo Settings, Pages, Source: GitHub Actions.
-- **Final host: own server at `/games/pantomime/`.** Copy the same `dist/pwa` build into that folder, no rebuild needed (verified locally under `/games/pantomime/`: page, service worker scope, manifest, icons and offline reload work).
-- Browser storage is per address, so moving hosts means installs, saved games and custom words do not carry over: reinstall and use the packs export and import. Treat the GitHub address as temporary.
+- **Host: GitHub Pages with a custom domain**, at `https://pantomime.sohail.pro/` (the app is at the domain root). `.github/workflows/deploy.yml` type-checks, tests, builds (`quasar build -m pwa`, relative paths, `SITE_URL` set to the domain for the link preview) and publishes `dist/pwa` on every push to `main`. One-time setup: repo Settings, Pages, Source: GitHub Actions; Custom domain `pantomime.sohail.pro` with Enforce HTTPS; a DNS CNAME record `pantomime` to `sohailb108.github.io`. The old address `https://sohailb108.github.io/pantomime/` redirects to the domain.
+- **Other hosts:** the same `dist/pwa` build also runs in any folder of another static host, no rebuild needed (verified locally under `/games/pantomime/`: page, service worker scope, manifest, icons and offline reload work).
+- Browser storage is per address, so moving hosts means installs, saved games and custom words do not carry over: reinstall and use the packs export and import. Keep `pantomime.sohail.pro` as the lasting address.
 
 ### 6.3 State and persistence
 

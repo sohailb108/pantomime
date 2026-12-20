@@ -168,9 +168,10 @@ export default defineConfig((ctx) => {
         json.theme_color = THEME_COLOR;
         json.background_color = BACKGROUND_COLOR;
       },
-      // The screenshots are only for the install dialog, so they are not downloaded for offline use.
+      // The screenshots are only for the install dialog and share.png only for link previews, so they
+      // are not downloaded for offline use.
       extendPWAGenerateSWOptions(cfg) {
-        cfg.globIgnores = [...(cfg.globIgnores ?? []), 'screenshots/**'];
+        cfg.globIgnores = [...(cfg.globIgnores ?? []), 'screenshots/**', 'share.png'];
       },
       // swFilename: 'sw.js',
       // manifestFilename: 'manifest.json',
